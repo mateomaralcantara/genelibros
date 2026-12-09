@@ -2,7 +2,7 @@ import fs from "node:fs";
 const read = (f) => fs.readFileSync(f, "utf8");
 const sql = read("sql/harness-p0-job-scope.sql");
 const worker = read("src/server/vercel-handlers/research-worker.ts");
-const guard = read("scripts/patch-research-credit-guard.mjs");
+const guard = worker; // el Credit Guard está consolidado en el worker
 const runner = read("scripts/run-research-worker-local.mjs");
 const checks = [
   ["SQL: claim scoped exige job_id", /research_claim_job_scoped[\s\S]*?p_job_id is null then raise exception/.test(sql)],

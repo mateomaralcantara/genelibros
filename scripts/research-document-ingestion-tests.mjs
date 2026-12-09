@@ -4,7 +4,7 @@ import { jsPDF } from "jspdf";
 import { PDFParse } from "pdf-parse";
 
 const moduleText = fs.readFileSync("src/server/research-document-ingestion.ts", "utf8");
-const patchText = fs.readFileSync("scripts/patch-research-document-ingestion.mjs", "utf8");
+const patchText = fs.readFileSync("scripts/archive/patches/patch-research-document-ingestion.mjs", "utf8");
 const checks = [];
 function check(name, ok) {
   checks.push({ name, ok: Boolean(ok) });

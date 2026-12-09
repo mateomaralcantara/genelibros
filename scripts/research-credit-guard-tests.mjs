@@ -28,7 +28,7 @@ const checks = [
   ["ready criteria still block critical/high gaps", runtime.includes("critical.length===0")],
   ["ready criteria coverage intact", runtime.includes("coverage>=7.5")],
   ["ready criteria factual confidence intact", runtime.includes("factual>=7.5")],
-  ["worker command installs research guard", String(pkg.scripts?.["research:11d:worker"] || "").includes("patch-research-credit-guard.mjs")],
+  ["worker command no parchea en caliente (guard consolidado)", !String(pkg.scripts?.["research:11d:worker"] || "").includes("patch-") && worker.includes("RESEARCH_CREDIT_BUDGET_EXHAUSTED")],
   ["research worker loads .env.local", localWorkerRunner.includes('loadEnv(path.resolve(".env.local"))')],
   ["research worker accepts existing secret fallbacks", localWorkerRunner.includes("process.env.DEEP_WORKER_SECRET") && localWorkerRunner.includes("process.env.REFINERY_WORKER_SECRET") && localWorkerRunner.includes("process.env.OS4_WORKER_SECRET")],
   ["research dev accepts existing secret fallbacks", researchDevRunner.includes('"DEEP_WORKER_SECRET"') && researchDevRunner.includes('"REFINERY_WORKER_SECRET"') && researchDevRunner.includes('"OS4_WORKER_SECRET"')],

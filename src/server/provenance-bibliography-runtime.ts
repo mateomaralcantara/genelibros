@@ -1,4 +1,5 @@
 import crypto from "node:crypto";
+import { validateGraph, type EvidenceGraph } from "../lib/harness/evidence-contract.js";
 type Db = any;
 type Row = Record<string, any>;
 
@@ -283,6 +284,26 @@ export async function runProvenanceAudit(args: {
     });
   }
 
+  // HARNESS: contrato común de evidencia. Detecta huérfanos, enlaces rotos y "verificaciones" sin cita textual.
+  const contractSources = new Map<string, EvidenceGraph["sources"][number]>();
+  for (const source of usedSources) {
+    const sid = idOf(source) || sourceUrl(source);
+    if (sid && !contractSources.has(sid)) contractSources.set(sid, { id: sid, title: sourceTitle(source), apa: "", url: sourceUrl(source) || undefined, origin: "research-11d" });
+  }
+  const contractGraph: EvidenceGraph = {
+    bookId: projectId,
+    claims: pbiClaims
+      .filter((c) => c.claim_type === "VERIFIABLE")
+      .map((c) => ({ id: String(c.id), chapter: Number(c.chapter_number || 0), text: String(c.claim_text || ""), status: c.status === "VERIFIED" ? ("VERIFIED" as const) : ("UNSUPPORTED" as const), citationReady: c.status === "VERIFIED" })),
+    sources: [...contractSources.values()],
+    links: links
+      .filter((l) => l.research_source_id && contractSources.has(String(l.research_source_id)))
+      .map((l) => ({ claimId: String(l.pbi_claim_id), sourceId: String(l.research_source_id), quote: l.excerpt ? String(l.excerpt) : undefined })),
+  };
+  const contractIssues = validateGraph(contractGraph);
+  const contractCounts: Record<string, number> = {};
+  for (const issue of contractIssues) contractCounts[issue.code] = (contractCounts[issue.code] || 0) + 1;
+
   const coverage = verifiable > 0
     ? Math.round((verified / verifiable) * 1000) / 10
     : 0;
@@ -306,7 +327,7 @@ export async function runProvenanceAudit(args: {
     verified_claims: verified,
     unsupported_claims: unsupported,
     critical_unsupported: criticalUnsupported,
-    orphan_citations: 0,
+    orphan_citations: contractCounts.ORPHAN_SOURCE || 0,
     invalid_sources: invalidSources,
     coverage_percent: coverage,
     bibliography_count: bibliographyRows.filter((x) => x.valid).length,
@@ -317,6 +338,7 @@ export async function runProvenanceAudit(args: {
       research_sources: sources.length,
       research_evidence: evidence.length,
       research_claims: claims.length,
+      evidence_contract: { issues_total: contractIssues.length, by_code: contractCounts },
       rules: {
         publishing_blocks_on_critical_unsupported: true,
         publishing_blocks_on_invalid_sources: true,

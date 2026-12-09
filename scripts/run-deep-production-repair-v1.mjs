@@ -35,12 +35,6 @@ console.log("[Genelibros] Máximo: 1 DIRECT REPAIR + 1 QUALITY; hard cap final 9
 console.log("[Genelibros] La invocación se reserva antes de llamar al proveedor: no hay retries ciegos.");
 console.log(`[Genelibros] Modo: ${execute ? "EXECUTE" : "PREFLIGHT ONLY (0 LLM)"}.`);
 
-runNode("scripts/patch-deep-work-v58.mjs");
-runNode("scripts/patch-deep-work-credit-guard.mjs");
-runNode("scripts/patch-deep-work-model-compat.mjs");
-runNode("scripts/patch-deep-work-json-sanitizer.mjs");
-runNode("scripts/patch-deep-work-longform-text.mjs");
-runNode("scripts/patch-deep-work-research-override.mjs");
 
 runNode("scripts/deep-work-json-sanitizer-tests.mjs");
 runNode("scripts/deep-work-longform-text-tests.mjs");

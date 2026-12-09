@@ -1,7 +1,11 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "buildCommand": "node scripts/prepare-production-runtime.mjs && vite build",
+  "buildCommand": "vite build",
   "rewrites": [
+    {
+      "source": "/api/harness-mission",
+      "destination": "/api/research-intelligence?__route=mission"
+    },
     {
       "source": "/api/deep-work-apply",
       "destination": "/api/deep-work?__route=apply"

@@ -30,11 +30,15 @@ import {
   verifyClaims,
   resolveBlockingResearchGaps
 } from "../../server/research-intelligence-runtime.js";
+import { estimateCostUsd } from "../../lib/harness/pricing.js";
+import { CostLedger } from "../../lib/harness/ledger.js";
+import { finalState } from "../../lib/harness/job-state.js";
+import { EventLog } from "../../lib/harness/events.js";
 
 export const maxDuration = 300;
 const SUPABASE_URL=process.env.SUPABASE_URL||"";
 const SUPABASE_SERVICE_ROLE_KEY=process.env.SUPABASE_SERVICE_ROLE_KEY||"";
-const WORKER_SECRET=process.env.RESEARCH_WORKER_SECRET||"";
+const WORKER_SECRET=process.env.RESEARCH_WORKER_SECRET||process.env.DEEP_WORKER_SECRET||process.env.REFINERY_WORKER_SECRET||process.env.OS4_WORKER_SECRET||"";
 const json=(res:VercelResponse,status:number,body:unknown)=>res.status(status).json(body);
 const workerToken=(req:VercelRequest)=>String(req.headers["x-research-worker-secret"]||req.headers.authorization||"").replace(/^Bearer\s+/i,"");
 
@@ -501,13 +505,60 @@ const MAX_FINAL_BLOCKER_FOLLOWUP_QUERIES = 4;
     job=Array.isArray(claimed)?claimed[0]:claimed;
     if(!job)return json(res,200,{ok:true,idle:true,message:"No hay Research jobs activos."});
     const checkpoint={...(job.checkpoint||{}),step:job.checkpoint?.step||"INIT",usage:job.checkpoint?.usage||{calls:0,inputTokens:0,outputTokens:0,totalTokens:0},warnings:job.checkpoint?.warnings||[]};
+    const researchBudgetGuard = checkpoint.budgetGuard && typeof checkpoint.budgetGuard === "object" ? checkpoint.budgetGuard : {};
+    const researchCreditGuardEnabled = !["0", "false", "off"].includes(String(process.env.RESEARCH_CREDIT_GUARD || "1").trim().toLowerCase());
+    const researchMaxQueries = Math.max(1, Math.min(18, Number(researchBudgetGuard.maxQueries || process.env.RESEARCH_MAX_QUERIES || 5)));
+    const researchMaxSources = Math.max(1, Math.min(30, Number(researchBudgetGuard.maxSources || process.env.RESEARCH_MAX_SOURCES || 6)));
+    const researchMaxCalls = Math.max(1, Number(researchBudgetGuard.maxCalls || process.env.RESEARCH_MAX_LLM_CALLS || 18));
+    const researchFirstPassOnly = researchCreditGuardEnabled && researchBudgetGuard.firstPassOnly !== false;
+    const researchLlmSteps = new Set(["STRATEGY","QUERIES","DISCOVER","EVIDENCE","GAP_DISCOVER","GAP_EVIDENCE","CLAIMS","CONTRADICTIONS","VERIFY","GAPS","DOSSIER","CRITICAL_RESOLVE"]);
     const release=async(nextCheckpoint:any,progress:number,result:any={})=>{const {error}=await admin!.rpc("research_release_job",{p_job_id:job.id,p_worker_id:workerId,p_checkpoint:nextCheckpoint,p_progress:progress,p_result:result});if(error)throw error;return json(res,200,{ok:true,job_id:job.id,status:"QUEUED",progress,step:checkpoint.step,next_step:nextCheckpoint.step,result});};
     const heartbeat=async()=>{const {error}=await admin!.rpc("research_heartbeat_job",{p_job_id:job.id,p_worker_id:workerId,p_lease_seconds:240});if(error)throw error;};
+    // HARNESS: eventos auditables, ledger de costos y presupuesto en dinero (RESEARCH_MAX_USD o checkpoint.budgetGuard.maxUsd).
+    const harnessEvents = new EventLog();
+    const recordEvent = async (type: string, data: Record<string, unknown> = {}) => {
+      const ev = harnessEvents.append(type, data, job.id);
+      try { await admin!.from("harness_events").insert({ job_id: job.id, seq: ev.seq, type: ev.type, data: ev.data, worker_id: workerId }); } catch { /* tabla opcional */ }
+    };
+    const researchMaxUsd = Number(researchBudgetGuard.maxUsd || process.env.RESEARCH_MAX_USD || 0);
+    const budgetLedger = new CostLedger(process.env.OS4_MODEL_PRICING_JSON);
+    budgetLedger.record({ jobId: job.id, task: String(checkpoint.step), model: String(checkpoint.model || "unknown"), inputTokens: Number(checkpoint.usage?.inputTokens || 0), outputTokens: Number(checkpoint.usage?.outputTokens || 0) });
+    const usdCheck = budgetLedger.check(job.id, { maxUsd: researchMaxUsd > 0 ? researchMaxUsd : undefined });
+    await recordEvent("JOB_CLAIMED", { step: checkpoint.step, calls: Number(checkpoint.usage?.calls || 0), spentUsd: usdCheck.spentUsd });
+    if (researchCreditGuardEnabled && researchLlmSteps.has(checkpoint.step) && (Number(checkpoint.usage?.calls || 0) >= researchMaxCalls || !usdCheck.allowed)) {
+      const budgetResult = {
+        readyForWriting:false,
+        budgetExhausted:true,
+        gapClosureStopReason: usdCheck.allowed ? "RESEARCH_CREDIT_BUDGET_EXHAUSTED" : "RESEARCH_USD_BUDGET_EXHAUSTED",
+        usage:checkpoint.usage,
+        budgetGuard:{
+          enabled:true,
+          maxCalls:researchMaxCalls,
+          maxUsd:researchMaxUsd || null,
+          spentUsd:usdCheck.spentUsd,
+          costEstimated:budgetLedger.total().hasEstimated,
+          callsUsed:Number(checkpoint.usage?.calls || 0),
+          stoppedBefore:checkpoint.step,
+          maxQueries:researchMaxQueries,
+          maxSources:researchMaxSources,
+          firstPassOnly:researchFirstPassOnly
+        }
+      };
+      const {error:budgetCompleteError}=await admin.rpc("research_pause_job_budget",{
+        p_job_id:job.id,
+        p_worker_id:workerId,
+        p_result:budgetResult,
+        p_checkpoint:{...checkpoint,budgetGuardHit:budgetResult.budgetGuard}
+      });
+      if(budgetCompleteError)throw budgetCompleteError;
+      await recordEvent("BUDGET_PAUSED", budgetResult.budgetGuard);
+      return json(res,200,{ok:true,job_id:job.id,status:"BUDGET_PAUSED",progress:Number(job.progress||0),result:budgetResult,message:"RESEARCH_CREDIT_BUDGET_EXHAUSTED"});
+    }
 
     if(checkpoint.step==="INIT"){
       const {data:project,error}=await admin.from("projects").select("id,title").eq("id",job.project_id).eq("user_id",job.user_id).maybeSingle();if(error)throw error;if(!project)throw new Error("Proyecto no encontrado.");
       let chapterTitle:string|null=null,chapterContent:string|null=null;
-      if(job.chapter_number){const {data:section}=await admin.from("sections").select("title,content,chapter_number,order_index").eq("project_id",job.project_id).eq("type","CHAPTER").or(`chapter_number.eq.${job.chapter_number},order_index.eq.${job.chapter_number}`).limit(1).maybeSingle();chapterTitle=section?.title||null;chapterContent=section?.content||null;}
+      if(job.chapter_number){const {data:section}=await admin.from("sections").select("title,content,chapter_number").eq("project_id",job.project_id).eq("type","CHAPTER").eq("chapter_number",job.chapter_number).limit(1).maybeSingle();chapterTitle=section?.title||null;chapterContent=section?.content||null;}
       const manualSources=(job.manual_urls||[]).map((u:string)=>{try{return sourceFromManualUrl(u)}catch{return null}}).filter(Boolean);
       return release({...checkpoint,step:"STRATEGY",projectTitle:project.title||"Libro",chapterTitle,chapterContent,sources:manualSources,nextQueryIndex:0,nextExtractIndex:0,nextEvidenceIndex:0},2);
     }
@@ -519,6 +570,10 @@ const MAX_FINAL_BLOCKER_FOLLOWUP_QUERIES = 4;
 
     if(checkpoint.step==="QUERIES"){
       await heartbeat();const out=await buildQueries({topic:job.topic,questions:checkpoint.strategy?.questions||[]});
+      // RESEARCH_QUERY_CAP_APPLIED
+      if(researchCreditGuardEnabled){
+        out.queries=Array.isArray(out.queries)?out.queries.slice(0,researchMaxQueries):[];
+      }
       return release({...checkpoint,step:"DISCOVER",queries:out.queries,nextQueryIndex:0,usage:addUsage(checkpoint.usage,out.usage),model:out.model},14);
     }
 
@@ -531,6 +586,10 @@ const MAX_FINAL_BLOCKER_FOLLOWUP_QUERIES = 4;
     }
 
     if(checkpoint.step==="RANK"){
+      // RESEARCH_SOURCE_CAP_APPLIED
+      if(researchCreditGuardEnabled){
+        job.max_sources=Math.min(Number(job.max_sources||10),researchMaxSources);
+      }
       const ranked=rankSources(checkpoint.sources||[],Number(job.max_sources||10));if(!ranked.length)throw new Error("Research Intelligence no obtuvo fuentes utilizables.");
       return release({...checkpoint,step:"EXTRACT",rankedSources:ranked,nextExtractIndex:0},36,{ranked_sources:ranked.length});
     }
@@ -762,12 +821,14 @@ const MAX_FINAL_BLOCKER_FOLLOWUP_QUERIES = 4;
           remainingCapacity
         );
 
+      // RESEARCH_GAP_SOURCE_CAP_APPLIED
+      const researchGapSourceLimit = researchCreditGuardEnabled
+        ? Math.min(Number(sourceLimit || 0), researchMaxSources)
+        : Number(sourceLimit || 0);
+
       const ranked=
         sourceLimit>0
-          ? rankSources(
-              candidates,
-              sourceLimit
-            )
+          ? rankSources(candidates, researchGapSourceLimit)
           : [];
 
       if(!ranked.length){
@@ -1723,6 +1784,37 @@ const MAX_FINAL_BLOCKER_FOLLOWUP_QUERIES = 4;
       }
 
 
+
+      if(researchFirstPassOnly){
+        return release(
+          {
+            ...checkpoint,
+            step:"PERSIST",
+            dossier:out.dossier,
+            usage:nextUsage,
+            model:out.model,
+            gapClosureHistory:history,
+            gapClosureStopReason:"RESEARCH_CREDIT_GUARD_FIRST_PASS_COMPLETE",
+            budgetGuard:{
+              ...researchBudgetGuard,
+              enabled:true,firstPassOnly:true,
+              maxCalls:researchMaxCalls,maxQueries:researchMaxQueries,maxSources:researchMaxSources,
+              callsUsed:Number(nextUsage?.calls||0),firstPassComplete:true
+            }
+          },
+          97,
+          {
+            ready_for_writing:false,
+            gap_closure:"RESEARCH_CREDIT_GUARD_FIRST_PASS_COMPLETE",
+            calls:Number(nextUsage?.calls||0),max_calls:researchMaxCalls,
+            sources:out.dossier.sources.length,evidence:out.dossier.evidence.length,
+            claims:out.dossier.claims.length,gaps:out.dossier.gaps.length,
+            coverage_score:out.dossier.coverageScore,
+            evidence_score:out.dossier.evidenceScore,
+            factual_confidence_score:out.dossier.factualConfidenceScore
+          }
+        );
+      }
 
       /*
        * ======================================================
@@ -2704,9 +2796,14 @@ const MAX_FINAL_BLOCKER_FOLLOWUP_QUERIES = 4;
       if((checkpoint.rankedSources||[]).length){const {error}=await admin.from("research_sources").upsert((checkpoint.rankedSources||[]).map((s:any)=>({job_id:job.id,user_id:job.user_id,project_id:job.project_id,source_key:s.id,url:s.url,title:s.title,publisher:s.publisher,author:s.author,published_at:s.publishedAt,retrieved_at:s.retrievedAt,source_class:s.sourceClass,credibility_score:s.credibilityScore,metadata:{queryIds:s.queryIds,grounded:s.grounded,extractionStatus:s.extractionStatus,extractionError:s.extractionError,groundingSupportCount:s.groundingSupportCount||0,groundingEvidenceAvailable:Boolean(s.groundingExcerpt),evidenceFallback:!s.excerpt&&s.groundingExcerpt?"GOOGLE_SEARCH_GROUNDING_SUPPORT":null},excerpt:(s.excerpt||s.groundingExcerpt)?String(s.excerpt||s.groundingExcerpt).slice(0,4000):null})),{onConflict:"job_id,source_key"});if(error)throw error;}
       if((checkpoint.evidence||[]).length){const {error}=await admin.from("research_evidence").upsert((checkpoint.evidence||[]).map((e:any)=>({job_id:job.id,user_id:job.user_id,project_id:job.project_id,evidence_key:e.id,source_key:e.sourceId,question_ids:e.questionIds,evidence:e.evidence,relevance_score:e.relevanceScore,confidence_score:e.confidenceScore,supports:e.supports,limitations:e.limitations})),{onConflict:"job_id,evidence_key"});if(error)throw error;}
       if((checkpoint.claims||[]).length){const {error}=await admin.from("research_claims").upsert((checkpoint.claims||[]).map((c:any)=>({job_id:job.id,user_id:job.user_id,project_id:job.project_id,claim_key:c.id,claim:c.claim,verification_status:c.status,confidence_score:c.confidenceScore,evidence_ids:c.evidenceIds,source_ids:c.sourceIds,contradiction_ids:c.contradictionIds,citation_ready:c.citationReady})),{onConflict:"job_id,claim_key"});if(error)throw error;}
-      const result={dossier_id:dossierRow.id,readyForWriting:dossier.readyForWriting,coverageScore:dossier.coverageScore,evidenceScore:dossier.evidenceScore,factualConfidenceScore:dossier.factualConfidenceScore,sources:dossier.sources.length,evidence:dossier.evidence.length,claims:dossier.claims.length,contradictions:dossier.contradictions.length,gaps:dossier.gaps.length,usage:checkpoint.usage,model:checkpoint.model,gapClosurePass:Number(checkpoint.gapClosurePass||0),gapClosureStopReason:checkpoint.gapClosureStopReason||null};
+      const result={dossier_id:dossierRow.id,readyForWriting:dossier.readyForWriting,coverageScore:dossier.coverageScore,evidenceScore:dossier.evidenceScore,factualConfidenceScore:dossier.factualConfidenceScore,sources:dossier.sources.length,evidence:dossier.evidence.length,claims:dossier.claims.length,contradictions:dossier.contradictions.length,gaps:dossier.gaps.length,usage:checkpoint.usage,model:checkpoint.model,estimatedCost:estimateCostUsd(String(checkpoint.model||"unknown"),Number(checkpoint.usage?.inputTokens||0),Number(checkpoint.usage?.outputTokens||0),process.env.OS4_MODEL_PRICING_JSON),gapClosurePass:Number(checkpoint.gapClosurePass||0),gapClosureStopReason:checkpoint.gapClosureStopReason||null};
       const {error:completeError}=await admin.rpc("research_complete_job",{p_job_id:job.id,p_worker_id:workerId,p_result:result,p_checkpoint:{...checkpoint,step:"COMPLETED"}});if(completeError)throw completeError;
-      return json(res,200,{ok:true,job_id:job.id,status:"COMPLETED",progress:100,result});
+      // HARNESS: se informa el estado REAL del job (la BD decide: sin dossier => NEEDS_REVIEW), nunca un COMPLETED asumido.
+      const expectedState = finalState({ outputPresent: Boolean(dossierRow?.id), outputValid: true });
+      const {data:afterRow}=await admin.from("research_jobs").select("status").eq("id",job.id).maybeSingle();
+      const actualState = String(afterRow?.status || expectedState);
+      await recordEvent(actualState === "COMPLETED" ? "JOB_COMPLETED" : "JOB_NEEDS_REVIEW", { expectedState, actualState, dossierId: dossierRow?.id || null });
+      return json(res,200,{ok:actualState==="COMPLETED",job_id:job.id,status:actualState,progress:actualState==="COMPLETED"?100:Number(job.progress||0),result});
     }
 
     if(checkpoint.step==="COMPLETED")return json(res,200,{ok:true,job_id:job.id,status:"COMPLETED",progress:100,result:job.result});

@@ -1,4 +1,5 @@
 import { GoogleGenAI } from "@google/genai";
+import { estimateCostUsd } from "../lib/harness/pricing.js";
 
 export type Os4ServerAgent =
   | "MARKET_STRATEGIST"
@@ -19,11 +20,6 @@ export type Os4ServerAgent =
   | "PUBLISHING_DIRECTOR"
   | "LAUNCH_STRATEGIST"
   | "PORTFOLIO_ANALYST";
-
-type TokenPrice = {
-  inputPerMillionUsd: number;
-  outputPerMillionUsd: number;
-};
 
 const DEEP_MODEL =
   process.env.OS4_DEEP_MODEL ||
@@ -157,29 +153,13 @@ SALIDA:
 {"score":0,"winning_patterns":[],"weak_patterns":[],"next_book_opportunities":[],"cost_insights":[],"recommendations":[]}`,
 };
 
-const BUILTIN_PRICING: Record<string, TokenPrice> = {
-  "gemini-2.5-flash": { inputPerMillionUsd: 0.30, outputPerMillionUsd: 2.50 },
-  "gemini-2.5-pro": { inputPerMillionUsd: 1.25, outputPerMillionUsd: 10.00 },
-};
-
-function pricingTable(): Record<string, TokenPrice> {
-  const raw = String(process.env.OS4_MODEL_PRICING_JSON || "").trim();
-  if (!raw) return BUILTIN_PRICING;
-  try {
-    const parsed = JSON.parse(raw);
-    return { ...BUILTIN_PRICING, ...(parsed || {}) };
-  } catch {
-    return BUILTIN_PRICING;
-  }
-}
-
+/**
+ * Costo estimado vía Harness (src/lib/harness/pricing.ts).
+ * Un modelo sin tarifa registrada NO cuesta 0: usa un precio conservador y queda marcado como estimado.
+ * Overrides: OS4_MODEL_PRICING_JSON.
+ */
 function costUsd(model: string, inputTokens: number, outputTokens: number): number {
-  const price = pricingTable()[model];
-  if (!price) return 0;
-  const value =
-    (Math.max(0, inputTokens) / 1_000_000) * Number(price.inputPerMillionUsd || 0) +
-    (Math.max(0, outputTokens) / 1_000_000) * Number(price.outputPerMillionUsd || 0);
-  return Math.round(value * 1_000_000) / 1_000_000;
+  return estimateCostUsd(model, inputTokens, outputTokens, process.env.OS4_MODEL_PRICING_JSON).usd;
 }
 
 function cleanJson(text: string): string {

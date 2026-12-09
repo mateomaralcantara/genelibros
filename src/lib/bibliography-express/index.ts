@@ -1,11 +1,11 @@
 import type { Chapter, ChapterBibliography, FetchLike, Reference } from "./types.ts";
 import { extractClaims, splitChapters } from "./extract.ts";
 import { searchCrossref, searchOpenAlex } from "./sources.ts";
-import { formatApa7 } from "./apa7.ts";
+import { formatApa7, formatAuthors } from "./apa7.ts";
 import { dedupe, isValidReference, lexicalScore, matchClaims } from "./verify.ts";
 import { topKeywords } from "./text.ts";
 
-export { splitChapters, extractClaims, formatApa7, searchCrossref, searchOpenAlex, matchClaims, lexicalScore, dedupe, isValidReference };
+export { formatAuthors, splitChapters, extractClaims, formatApa7, searchCrossref, searchOpenAlex, matchClaims, lexicalScore, dedupe, isValidReference };
 export * from "./types.ts";
 
 export type ExpressOptions = {

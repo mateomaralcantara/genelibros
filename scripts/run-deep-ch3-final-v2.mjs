@@ -35,12 +35,6 @@ console.log("[Genelibros] Reutiliza el mismo job y dossier. No crea Research nue
 console.log("[Genelibros] Draft A/B + Synthesis = texto plano; Critic/Quality = JSON corto.");
 console.log("[Genelibros] Hard cap del job permanece en 7 llamadas registradas.\n");
 
-runNode("scripts/patch-deep-work-v58.mjs");
-runNode("scripts/patch-deep-work-credit-guard.mjs");
-runNode("scripts/patch-deep-work-model-compat.mjs");
-runNode("scripts/patch-deep-work-json-sanitizer.mjs");
-runNode("scripts/patch-deep-work-longform-text.mjs");
-runNode("scripts/patch-deep-work-research-override.mjs");
 
 runNode("scripts/deep-work-json-sanitizer-tests.mjs");
 runNode("scripts/deep-work-longform-text-tests.mjs");
