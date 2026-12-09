@@ -16,6 +16,8 @@ function loadEnv(file) {
 
 loadEnv(path.resolve(".env.local"));
 
+const jobArgIdx = process.argv.indexOf("--job");
+const scopedJobId = String((jobArgIdx > -1 ? process.argv[jobArgIdx + 1] : process.env.RESEARCH_WORKER_JOB_ID) || "").trim();
 const url = process.env.RESEARCH_WORKER_URL || "http://localhost:3000/api/research-worker";
 const secret = String(
   process.env.RESEARCH_WORKER_SECRET ||
@@ -35,7 +37,8 @@ console.log(" GENELIBROS 11D — LOCAL RESEARCH INTELLIGENCE");
 console.log("================================================");
 console.log("[Genelibros] .env.local cargado para Research Worker.");
 console.log("[Genelibros] Secreto de worker detectado (Research o fallback existente) sin imprimir su valor.");
-console.log("Worker:", url, "\n");
+console.log("Worker:", url);
+console.log(scopedJobId ? `[Genelibros] Scoped a job ${scopedJobId}` : "[Genelibros] ATENCION: sin --job; el worker tomara cualquier job de la cola.", "\n");
 
 let tick = 0;
 let idle = 0;
@@ -45,7 +48,7 @@ while (tick < 250) {
   try {
     const r = await fetch(url, {
       method: "POST",
-      headers: { "x-research-worker-secret": secret },
+      headers: { "x-research-worker-secret": secret, ...(scopedJobId ? { "x-research-job-id": scopedJobId } : {}) },
     });
     const text = await r.text();
     let body;

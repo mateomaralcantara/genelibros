@@ -491,7 +491,13 @@ const MAX_FINAL_BLOCKER_FOLLOWUP_QUERIES = 4;
     if(workerToken(req)!==WORKER_SECRET)return json(res,401,{error:"Worker no autorizado."});
     admin=createClient(SUPABASE_URL,SUPABASE_SERVICE_ROLE_KEY,{auth:{persistSession:false}});
     await admin.rpc("research_sweep_jobs");
-    const {data:claimed,error:claimError}=await admin.rpc("research_claim_job",{p_worker_id:workerId,p_lease_seconds:240});if(claimError)throw claimError;
+    const scopedJobId=String((Array.isArray(req.headers["x-research-job-id"])?req.headers["x-research-job-id"][0]:req.headers["x-research-job-id"])||(Array.isArray(req.query?.job_id)?req.query.job_id[0]:req.query?.job_id)||req.body?.job_id||process.env.RESEARCH_WORKER_JOB_ID||"").trim();
+    if(!scopedJobId&&["1","true","on"].includes(String(process.env.RESEARCH_REQUIRE_JOB_ID||"").toLowerCase()))return json(res,400,{error:"HARNESS_P0: job_id obligatorio (RESEARCH_REQUIRE_JOB_ID=1)."});
+    if(scopedJobId&&!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(scopedJobId))return json(res,400,{error:"HARNESS_P0: job_id invalido."});
+    const {data:claimed,error:claimError}=scopedJobId
+      ?await admin.rpc("research_claim_job_scoped",{p_worker_id:workerId,p_job_id:scopedJobId,p_lease_seconds:240})
+      :await admin.rpc("research_claim_job",{p_worker_id:workerId,p_lease_seconds:240});
+    if(claimError)throw claimError;
     job=Array.isArray(claimed)?claimed[0]:claimed;
     if(!job)return json(res,200,{ok:true,idle:true,message:"No hay Research jobs activos."});
     const checkpoint={...(job.checkpoint||{}),step:job.checkpoint?.step||"INIT",usage:job.checkpoint?.usage||{calls:0,inputTokens:0,outputTokens:0,totalTokens:0},warnings:job.checkpoint?.warnings||[]};

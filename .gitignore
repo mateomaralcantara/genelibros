@@ -192,3 +192,10 @@ patch_vite_gemini_env.py
 .vercel
 
 .tools/
+
+.tmp-vercel-preview-env
+.research-cache/
+.genelibros-validate-*/
+.genelibros-index-*
+.salvage/
+exports/
