@@ -19,7 +19,16 @@ function walk(dir, out = []) {
   return out;
 }
 const rel = (p) => path.relative(ROOT, p).split(path.sep).join("/");
-const files = walk(ROOT).map(rel);
+import { spawnSync as _sp } from "node:child_process";
+// Preferimos lo que git considera parte del repo (rastreado o sin ignorar); si no hay git, recorremos el disco.
+function repoFiles() {
+  const r = _sp("git", ["ls-files", "-co", "--exclude-standard"], { cwd: ROOT, encoding: "utf8", maxBuffer: 64 * 1024 * 1024 });
+  if (r.status !== 0) return null;
+  return r.stdout.split("\n").filter(Boolean).filter((f) => fs.existsSync(path.join(ROOT, f)));
+}
+const gitFiles = repoFiles();
+const files = (gitFiles || walk(ROOT).map(rel)).filter((f) => !/^\.hardening-backups\//.test(f));
+const localOnlySecrets = gitFiles ? walk(ROOT).map(rel).filter((f) => /(^|\/)\.env(\.|$)/.test(f) && !/example|sample|template/.test(f) && !gitFiles.includes(f)) : [];
 const read = (f) => { try { return fs.readFileSync(path.join(ROOT, f), "utf8"); } catch { return ""; } };
 const exists = (f) => fs.existsSync(path.join(ROOT, f));
 const isCode = (f) => /\.(ts|tsx)$/.test(f) && !f.endsWith(".d.ts");
@@ -229,4 +238,6 @@ console.log("\n--- QUÉ FALTA PARA SUBIR LA NOTA ---");
 for (const r of rows) for (const c of r.checks.filter((x) => !x.ok)) console.log(`  [${r.name}] (+${c.w}) ${c.d}${c.detail ? ` → ${c.detail}` : ""}`);
 fs.mkdirSync(path.join(ROOT, "reports"), { recursive: true });
 fs.writeFileSync(path.join(ROOT, "reports", "evaluation-report.json"), JSON.stringify(report, null, 2));
+if (localOnlySecrets.length) console.log("\nAVISO: archivos .env locales (ignorados por git, no cuentan en la nota): " + localOnlySecrets.join(", ") + "\n  Si alguna vez se subieron o pegaron, rota esas claves.");
+if (localOnlySecrets.length) console.log("\nAVISO: .env locales ignorados por git (no cuentan en la nota): " + localOnlySecrets.join(", ") + "\n  Si alguna vez se subieron o pegaron, rota esas claves.");
 console.log("\nInforme JSON: reports/evaluation-report.json\n");
