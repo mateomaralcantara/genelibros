@@ -1,0 +1,49 @@
+{
+  "jobId": "c47273e7-a397-4677-8892-763b7a900296",
+  "status": "COMPLETED",
+  "checkpoint": {
+    "step": "PERSIST",
+    "version": "11C"
+  },
+  "chapterNumber": 2,
+  "targetWords": 2500,
+  "candidateWords": 2309,
+  "quality": {
+    "scores": {
+      "depth": 7,
+      "style": 8,
+      "clarity": 9,
+      "structure": 9,
+      "continuity": 8,
+      "usefulness": 9,
+      "originality": 5,
+      "publishability": 8,
+      "factualDiscipline": 10
+    },
+    "verdict": "REJECTED",
+    "strengths": [
+      "Excelente disciplina factual: no se introdujeron afirmaciones, cifras ni datos externos no respaldados por el texto fuente.",
+      "Integración exitosa y fluida de los diagramas de ciclos viciosos (financiero y social) en formato narrativo, preservando la cadena causal.",
+      "Inclusión precisa de todos los 'factsToPreserve' y la terminología técnica exigida en el contexto.",
+      "Mantenimiento de un tono riguroso, editorialmente pulido y adecuado para un ensayo de economía pública."
+    ],
+    "weaknesses": [
+      "Dependencia excesiva del copiado y pegado (verbatim) del texto fuente, lo que limita la originalidad del escrito.",
+      "Falta de expansión analítica: el texto resume y condensa la fuente en lugar de profundizar en el razonamiento lógico y la disección de causalidades como se solicitaba en las 'voiceRules'.",
+      "Algunas transiciones entre párrafos resultan ligeramente abruptas debido a la eliminación de oraciones conectoras presentes en el material original."
+    ],
+    "overallScore": 8.5,
+    "requiredRepairs": [],
+    "unsupportedNewClaims": []
+  },
+  "repairAttempts": 2,
+  "applyAllowed": false,
+  "sourceArtifact": {
+    "id": "eff4947b-a222-40a6-8454-39242b631ac0",
+    "label": "REPAIR_2",
+    "model": "gemini-3.1-pro-preview",
+    "createdAt": "2026-09-05T00:10:28.835804+00:00"
+  },
+  "exportedAt": "2026-09-05T00:21:56.561Z",
+  "llmCallsMadeByExporter": 0
+}

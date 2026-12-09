@@ -1,0 +1,43 @@
+{
+  "universalBookVersion": "1.0.0",
+  "generatedAt": "2026-09-05T14:07:49.332Z",
+  "projectId": "5776b355-746f-4f5e-9853-82aded067dfc",
+  "projectTitle": "La Factura Invisible",
+  "range": {
+    "from": 5,
+    "to": 5
+  },
+  "targetWords": 2500,
+  "refreshResearch": false,
+  "researchPolicy": {
+    "maxQueries": 3,
+    "maxSources": 4,
+    "maxCallsPerChapter": 14,
+    "bookMaxCalls": 14
+  },
+  "productionPolicy": {
+    "firstPassMaxCallsPerChapter": 7,
+    "bookMaxCalls": 7,
+    "automaticRepair": false
+  },
+  "status": "PAUSED_RESEARCH_ENQUEUE_ERROR",
+  "recordedResearchCalls": 0,
+  "recordedProductionCalls": 0,
+  "chapters": [
+    {
+      "chapter": 5,
+      "sectionId": "68d449b2-1ad2-46c2-89c8-2076b9a1e6a7",
+      "state": "RESEARCH_READY",
+      "dossierId": null,
+      "jobId": null,
+      "reason": "No existe Research; listo para primera pasada única."
+    }
+  ],
+  "execution": [
+    {
+      "chapter": 5,
+      "state": "PAUSED_RESEARCH_ENQUEUE_ERROR",
+      "exitCode": 12
+    }
+  ]
+}

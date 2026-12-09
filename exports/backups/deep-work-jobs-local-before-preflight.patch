@@ -1,0 +1,47 @@
+diff --git a/src/server/vercel-handlers/deep-work-jobs.ts b/src/server/vercel-handlers/deep-work-jobs.ts
+index a9d7a78..025135c 100644
+--- a/src/server/vercel-handlers/deep-work-jobs.ts
++++ b/src/server/vercel-handlers/deep-work-jobs.ts
+@@ -85,7 +85,41 @@ export default async function handler(req: any, res: any) {
+       if (projectId) query = query.eq("project_id", projectId);
+       const { data, error } = await query;
+       if (error) throw error;
+-      return res.status(200).json({ ok: true, jobs: data || [] });
++
++      const jobs = data || [];
++      const jobIds = jobs
++        .map((job: any) => String(job?.id || ""))
++        .filter(Boolean);
++
++      const activeApplyByJob = new Map<string, string>();
++
++      if (jobIds.length) {
++        const { data: applies, error: appliesError } = await admin
++          .from("deep_work_apply_history")
++          .select("id,job_id")
++          .eq("user_id", user.id)
++          .is("rolled_back_at", null)
++          .in("job_id", jobIds);
++
++        if (appliesError) throw appliesError;
++
++        for (const row of applies || []) {
++          activeApplyByJob.set(
++            String(row.job_id),
++            String(row.id),
++          );
++        }
++      }
++
++      return res.status(200).json({
++        ok: true,
++        jobs: jobs.map((job: any) => ({
++          ...job,
++          is_applied: activeApplyByJob.has(String(job.id)),
++          active_apply_id:
++            activeApplyByJob.get(String(job.id)) || null,
++        })),
++      });
+     }
+ 
+     const body = await readBody(req);

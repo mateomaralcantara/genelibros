@@ -1,0 +1,4 @@
+export const GENELIBROS_VERSION = "6.3.0";
+export const GENELIBROS_RELEASE = "GENELIBROS 6.3";
+export const GENELIBROS_EDITION = "ASSISTED";
+export const GENELIBROS_QUALITY_TARGET = 9.5;

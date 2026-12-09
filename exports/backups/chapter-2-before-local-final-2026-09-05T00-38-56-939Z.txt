@@ -1,0 +1,155 @@
+La persistencia de la crisis en el sistema eléctrico dominicano durante el periodo 2015–2025 constituye uno de los fenómenos más complejos de la economía pública contemporánea del país. A pesar de transformaciones sustanciales en la matriz de generación —que incluyeron la entrada en operación de la Central Termoeléctrica Punta Catalina, la masificación del gas natural y una expansión sin precedentes de las fuentes renovables variables—, el sector de la distribución continuó arrojando saldos financieros deficitarios. La brecha entre la energía comprada por las Empresas Distribuidoras de Electricidad (EDEs) y la energía facturada y cobrada no logró cerrarse de manera sostenible. 
+
+Para comprender la naturaleza de este estancamiento es indispensable trascender las explicaciones simplistas que atribuyen el problema a una única variable, sea esta la corrupción, la falta de generación o el comportamiento de los usuarios. La evidencia empírica acumulada a lo largo del decenio demuestra que el sistema eléctrico opera dentro de un equilibrio ineficiente sustentado por causalidades interconectadas. La falla no reside únicamente en la infraestructura física, sino en la arquitectura de incentivos que rige la gobernanza institucional, la regulación tarifaria, los costos operativos, la exposición financiera a los mercados internacionales de combustibles y las dinámicas socioeconómicas del consumo.
+
+Diferenciar rigurosamente entre correlación y causalidad resulta fundamental en este análisis. Por ejemplo, aunque existe una alta correlación entre periodos de alto crecimiento económico e incrementos en el déficit financiero de las distribuidoras, la causa directa del déficit no es el aumento de la demanda en sí, sino la incapacidad estructural del segmento comercial para monetizar ese volumen adicional de energía bajo esquemas de pérdidas elevadas y costos supeditados a la volatilidad externa.
+
+
+### Anatomía del fraude y las pérdidas no técnicas
+
+En el ámbito técnico y financiero de la distribución eléctrica, las pérdidas de energía se dividen estrictamente en dos categorías: pérdidas técnicas y pérdidas no técnicas. Las pérdidas técnicas son inherentes a la transmisión y distribución de electricidad; responden a leyes físicas como el efecto Joule, disipando energía en forma de calor a través de conductores y transformadores. En un sistema bien diseñado y mantenido, las pérdidas técnicas oscilan entre el 8% y el 10%. En la República Dominicana, aunque las deficiencias en las redes de media y baja tensión elevan este indicador por encima de los estándares óptimos, el componente verdaderamente devastador para la viabilidad del sector lo constituyen las pérdidas no técnicas.
+
+Las pérdidas no técnicas corresponden a la energía consumida pero no facturada. Este renglón abarca el fraude eléctrico mediante la manipulación de medidores, las conexiones directas a la red sin contrato (comúnmente denominadas "intervenciones irregulares"), los fallos en los sistemas de facturación comercial y la existencia de clientes activos a los que no se les mide el consumo. A lo largo del periodo 2015–2025, el nivel de pérdidas totales de las distribuidoras (EDE Norte, EDE Sur y EDE Este) se mantuvo en promedios oscilantes entre el 29% y el 38%, con marcadas asimetrías regionales donde EDE Este registró históricamente los índices más severos.
+
+El fraude eléctrico en la República Dominicana no es un fenómeno homogéneo ni exclusivo de los estratos socioeconómicos vulnerables. La evidencia operacional de las empresas distribuidoras permite identificar dos patrones diferenciados de pérdidas no técnicas:
+
+En primer lugar, se encuentra el fraude masivo de bajo volumen pero alta densidad urbana, localizado en barrios informales y zonas periurbanas de escasos recursos. En estos entornos, la ausencia de redes formalizadas, la falta de medidores individuales y la escasa presencia institucional conducen a la conexión directa a través de redes comunitarias improvisadas. El impacto de este segmento sobre el volumen total de energía perdida es considerable debido a la elevada densidad poblacional, aunque el consumo unitario por hogar sea relativamente bajo.
+
+En segundo lugar, existe el fraude comercial e industrial de alto volumen, caracterizado por la alteración sofisticada de los equipos de medición o la existencia de líneas secundarias ocultas en negocios, instalaciones industriales, complejos residenciales de alto ingreso y explotaciones agrícolas. Aunque el número de usuarios en esta categoría es sustancialmente menor, el volumen de energía sustraído por cada punto de consumo fraudulento equivale al de decenas de hogares informales.
+
+La persistencia del fraude se explica por una combinación de limitaciones en la capacidad de fiscalización y debilidades en el cumplimiento del marco legal. La Ley General de Electricidad No. 125-01, modificada por la Ley No. 186-07, tipificó el fraude eléctrico como una infracción penal, estableciendo sanciones y la creación de la Procuraduría General del Sistema Eléctrico (PGASE). Sin embargo, la aplicación efectiva de esta legislación ha sido fragmentaria. La judicialización de los casos de fraude a gran escala ha enfrentado trabas procesales y presiones locales, mientras que la persecución del fraude menor resulta operativamente inviable y socialmente conflictiva.
+
+Un factor crítico que perpetúa las pérdidas no técnicas es el déficit estructural de medición. Al no contar con una cobertura total de medidores telemedidos o convencionales, las empresas distribuidoras recurren de forma recurrente a la facturación por estimación o a la tarifa fija en sectores no regulados. La facturación estimada distorsiona la señal de precios: no incentiva el ahorro en el usuario —quien paga lo mismo independientemente de su consumo real— y desincentiva la inversión de la distribuidora, que carece de los datos precisos para auditar los balances de energía por circuito. Cuando un circuito no cuenta con macro-medición en la subestación y micro-medición en el punto de entrega, la detección de anomalías y la focalización del mantenimiento preventivo se vuelven prácticamente imposibles.
+
+
+### Gobernanza y el laberinto institucional de las EDEs
+
+La estructura institucional que gobierna el sector eléctrico dominicano ha experimentado múltiples reformas normativas y organigramas normativos a lo largo del decenio 2015–2025, sin lograr erradicar las fallas de gobernanza corporativa que afectan a las empresas distribuidoras. La coexistencia de roles políticos, regulatorios y operativamente comerciales dentro del propio Estado ha generado conflictos de interés estructurales que obstaculizan la toma de decisiones estrictamente técnicas.
+
+Durante una parte sustancial del periodo analizado, la Corporación Dominicana de Empresas Eléctricas Estatales (CDEEE) ejerció un rol ambiguo: actuaba simultáneamente como holding de las distribuidoras, negociadora de contratos de compra de energía (PPAs), propietaria de activos de generación estatales y diseñadora de la política energética. Esta concentración de funciones limitaba la autonomía operativa de EDE Norte, EDE Sur y EDE Este, cuyas decisiones estratégicas quedaban subordinadas a los lineamientos centralizados de la CDEEE.
+
+Con el objetivo de simplificar la estructura burocrática y responder a los compromisos asumidos en la Estrategia Nacional de Desarrollo, el Poder Ejecutivo dispuso la liquidación de la CDEEE mediante el Decreto No. 342-20 y la ulterior promulgación de la Ley No. 368-22, transfiriendo sus atribuciones al Ministerio de Energía y Minas. Asimismo, se creó un Consejo Unificado para la administración de las tres empresas distribuidoras, con la intención de homologar criterios de compras, contrataciones, políticas comerciales y operativas.
+
+A pesar de estas reformas estructurales en el papel, los problemas de gobernanza interna persistieron debido a la captura política y la rotación gerencial. A diferencia de las empresas de distribución eléctrica que operan bajo esquemas corporativos privados o públicos con estricta gobernanza corporativa (donde los administradores son evaluados mediante indicadores clave de desempeño como el Factor de Recuperación de Efectivo, las pérdidas de energía y el costo unitario por cliente), las EDEs dominicanas han estado sujetas a ciclos de contratación influenciados por la política partidaria.
+
+Esta dinámica se traduce en una alta volatilidad en los planes de gestión. Cada cambio en la administración de una distribuidora suele conllevar la discontinuidad de programas de inversión en infraestructura, el reemplazo de cuadros técnicos experimentados y la revisión de contratos de suministro o mantenimiento. La falta de continuidad de largo plazo desmorona la efectividad de los proyectos de reducción de pérdidas, los cuales requieren intervenciones sostenidas durante varios años consecutivos en los mismos circuitos para consolidar la disciplina de cobro.
+
+Por otro lado, la Superintendencia de Electricidad (SIE), en su calidad de ente regulador, ha enfrentado desafíos permanentes para mantener su independencia operativa frente a las presiones del Gobierno Central y las expectativas del público consumidor. El marco regulatorio establece que la tarifa eléctrica debe ser calculada con base en la "tarifa técnica", la cual refleja los costos reales de generación, transmisión y un Valor Agregado de Distribución (VAD) eficiente. Sin embargo, durante casi la totalidad del periodo 2015–2025, la aplicación de la tarifa técnica fue postergada o congelada por decisiones de índole política, destinadas a mitigar el impacto inflacionario en la población.
+
+El distanciamiento entre la tarifa regulada cobrada al usuario final y el costo real de abastecimiento del sistema generó una brecha financiera que debió ser cubierta de forma ininterrumpida por el Ministerio de Hacienda a través de subsidios tarifarios directo e indirectos. La firma del Pacto Nacional para la Reforma del Sector Eléctrico en febrero de 2021 contemplaba un calendario gradual de ajuste tarifario a lo largo de cinco años (2021–2026) para desmontar los subsidios cruzados y alcanzar la tarifa de costo técnico. No obstante, la aplicación de este esquema sufrió severas interrupciones en 2022 ante el descontento social generado por el contexto inflacionario global, demostrando la fragilidad del compromiso institucional cuando la regulación tarifaria choca contra la coyuntura política.
+
+
+### Costos operativos y la estructura financiera del sistema
+
+Un argumento recurrente en el debate público dominicano sostiene que el déficit financiero de las distribuidoras se debe exclusivamente al nivel de pérdidas de energía por fraude o deficiencia de redes. Sin embargo, el análisis riguroso de los estados financieros de EDE Norte, EDE Sur y EDE Este revela que la estructura de Costos Operativos (OPEX) representa una carga financiera desproporcionada que distorsiona la sostenibilidad del sistema, independientemente del volumen de energía cobrado.
+
+Los gastos de administración, venta y operación de las EDEs en la República Dominicana se ubican históricamente por encima de los estándares y mejores prácticas internacionales de la región de América Latina y el Caribe. Mientras que empresas distribuidoras eficientes en contextos comparables destinan un porcentaje acotado de sus ingresos a costos operacionales por cliente, las distribuidoras estatales dominicanas han exhibido una nómina sobredimensionada y una elevada dependencia de la contratación externa para servicios básicos de lectura, corte, reconexión y mantenimiento.
+
+Esta sobrecarga operativa se compone de varios factores estructurales:
+
+1. **Expansión de la nómina pública y rigurosidad laboral:** El crecimiento del personal administrativo no siempre ha guardado relación con el aumento de la base de clientes o la expansión geográfica de la red. La contratación de personal bajo criterios clientelares incrementa los costos fijos inflexibles de las empresas.
+
+2. **Costos de intermediación y contratación comercial:** Gran parte de las operaciones de campo (como la instalación de medidores, la normalización de redes y la gestión de cobro coercitivo) es subcontratada a empresas privadas mediante contratos de servicios. La falta de supervisión adecuada sobre estas contrataciones ha derivado en sobrecostos, duplicación de tareas y, en ocasiones, incentivos perversos donde los contratistas perciben ingresos por intervenciones repetitivas sobre los mismos circuitos sin lograr la regularización definitiva del usuario.
+
+3. **Gastos en seguridad física e institucional:** Ante los elevados niveles de incivilidad comercial y agresiones a las brigadas operativas en zonas conflictivas, las distribuidoras deben destinar recursos significativos a la contratación de personal de seguridad militarizado (como el auxilio de la fuerza pública o cuerpos especializados) para resguardar las infraestructuras de subestaciones y acompañar los operativos de facturación.
+
+La acumulación de estas ineficiencias operativas destruye el margen comercial de las empresas. La métrica fundamental para evaluar la salud comercial de una distribuidora es el Factor de Recuperación de Efectivo (CRI, por sus siglas en inglés: *Cash Recovery Index*), el cual combina el porcentaje de energía facturada (100 menos el % de pérdidas) con la eficiencia de cobro de esa factura (energía cobrada sobre energía facturada).
+
+$$CRI = \left(1 - \text{Pérdidas Totales}\right) \times \text{Eficiencia de Cobro}$$
+
+Cuando el CRI se sitúa en niveles del 60% al 65% —rango en el que osciló el consolidado de las EDEs en diversos momentos del decenio—, significa que por cada 100 kilovatios-hora (kWh) que las distribuidoras compran a los generadores en el Mercado Spot o mediante contratos PPA, solo recuperan efectivamente el valor en dinero de 60 a 65 kWh. Dado que las empresas deben pagar el 100% de la energía comprada a los generadores privados y estatales para evitar la iliquidez del sistema de generación, la brecha del 35% a 40% restante, sumada a los hipertrofiados costos operativos, genera un déficit operacional crónico.
+
+Este déficit operacional desencadena un circuito financiero perverso:
+
+
+[Déficit Comercial y Operativo en las EDEs]
+                      │
+                      ▼
+[Acumulación de Arreos con Generadores Privados e Independientes]
+                      │
+                      ▼
+[Uso de Transferencias del Presupuesto Nacional (Ministerio de Hacienda)]
+                      │
+                      ▼
+[Canibalización del Presupuesto de Inversión de Capital (CAPEX)]
+                      │
+                      ▼
+[Imposibilidad de Financiar Rehabilitación de Redes y Telemedición]
+                      │
+                      ▼
+[Deterioro Físico de la Red y Reducción del CRI] ─── (Vuelve al inicio)
+
+
+Las transferencias del Gobierno Central actúan así como un mecanismo de rescate financiero recurrente. Sin embargo, en lugar de utilizar los recursos públicos para financiar inversiones de capital (CAPEX) que transformen la infraestructura de red, sustituyan transformadores obsoletos y desplieguen contadores inteligentes, el dinero de los contribuyentes se consume en el pago de la factura corriente de generación y la nómina operativa. El capital se diluye en subsidios al consumo presente en lugar de convertirse en activo fijo para el desarrollo futuro.
+
+
+### El impacto de los shocks externos y los combustibles
+
+El sistema eléctrico dominicano no opera de forma aislada respecto a las dinámicas de los mercados globales de commodities. Aunque el segmento de la generación ha mostrado avances significativos en diversificación tecnológica, la estructura de costos de producción de electricidad en el Sistema Eléctrico Nacional Interconectado (SENI) mantiene una alta sensibilidad a las variaciones imprevistas en los precios internacionales de los combustibles fósiles.
+
+A lo largo del periodo 2015–2025, la matriz de generación dominicana redujo drásticamente su dependencia histórica del petróleo de fueloil (HFO No. 6 y LFO No. 2), el cual representaba la fuente dominante a principios de siglo. Esta reconversión se logró mediante tres pilares:
+
+* **Inyección de Gas Natural:** La ampliación de la terminal de recepción de gas natural de AES Andrés y la construcción del gasoducto del Este permitieron la conversión de parques térmicos clave (como las centrales de Quisqueya, San Pedro de Macorís y CESPM) de derivados del petróleo a gas natural, reduciendo el costo marginal de generación.
+* **Entrada de Generación a Carbón:** La puesta en marcha de la Central Termoeléctrica Punta Catalina (dos unidades con una capacidad nominal conjunta de aproximadamente 752 MW) aportó un bloque de generación base baseload de bajo costo variable al sistema dispatchable del Organismo Coordinador (OC).
+* **Despliegue de Energías Renovables Variables (ERV):** La promulgación de incentivos bajo la Ley No. 57-07 facilitó la entrada masiva de parques fotovoltaicos y eólicos, especialmente en las regiones Sur y Norte del país.
+
+Sin embargo, la diversificación no eliminó la exposición a shocks externos extremos. El evento geopolítico desencadenado por la invasión rusa de Ucrania en 2022, sumado a las distorsiones de la cadena de suministro post-pandemia, puso a prueba la resistencia financiera del sector. Los precios del gas natural (Henry Hub y marcadores internacionales), del carbón mineral y del petróleo alcanzaron máximos históricos en los mercados internacionales.
+
+El impacto sobre el sistema dominicano fue inmediato debido a la mecánica de transmisión de costos en los contratos de compra de energía (PPAs) y en las compras del Mercado Spot. La mayoría de los contratos PPA entre generadores e interim/distribuidoras incluyen cláusulas automáticas de indexación de combustibles (pass-through clauses). Cuando el precio del gas o del carbón se triplica internacionalmente, el precio monómico por kilovatio-hora servido a las distribuidoras se eleva en la misma proporción.
+
+En un mercado eléctrico con tarifas flexibles al consumidor final, un shock de combustibles se traslada al usuario mediante un incremento en la tarifa minorista, lo que incentiva la reducción del consumo y preserva el equilibrio financiero de las empresas comercializadoras. En la República Dominicana, al estar la tarifa congelada o sujeta a topes políticos, el incremento exponencial en el costo de generación no pudo trasladarse a la factura de los clientes. Como consecuencia, el diferencial entre el costo de compra de energía y la tarifa de venta al público se ensanchó brincando a niveles récord, absorbiendo miles de millones de dólares del Presupuesto Nacional en un solo año fiscal para evitar el colapso del suministro o aumentos tarifarios políticamente inasumibles.
+
+A las vulnerabilidades en el precio de los combustibles se suma un problema estructural de infraestructura física en el segmento de transmisión, bajo la responsabilidad de la Empresa de Transmisión Eléctrica Dominicana (ETED). El crecimiento acelerado de la capacidad instalada de generación —especialmente la penetración de plantas solares fotovoltaicas en el Sur profundo (Barahona, Independencia, Peravia)— no estuvo acompañado por un ritmo equivalente en la expansión de las líneas de alta tensión (138 kV y 345 kV) ni en la capacidad de transformación de las subestaciones.
+
+Esta asimetría genera congestión en las redes de transmisión. Cuando la capacidad de transporte de una línea se satura en horas de máxima radiación solar, el Organismo Coordinador debe ordenar el redespacho de generación, obligando a vertimiento (curtailment) de energía limpia y económica de origen renovable, o forzando el despacho de plantas térmicas más costosas situadas cerca de los centros de mayor demanda (Gran Santo Domingo). Este fenómeno, conocido como rentas de congestión o costos de restricción operativa, incrementa el costo marginal del sistema global, trasladando ineficiencias financieras adicionadas a las distribuidoras.
+
+
+### Pobreza energética y la cultura de pago
+
+La dimensión socioeconómica y cultural es indispensable para completar el diagnóstico de la crisis del sector eléctrico en la República Dominicana. La relación entre la sociedad dominicana y el servicio de energía eléctrica está marcada por décadas de racionamiento, apagones programados o intempestivos y una profunda insatisfacción con la calidad del suministro. Esta trayectoria histórica ha fracturado el contrato social implícito entre el Estado, las empresas proveedoras y la ciudadanía.
+
+La pobreza energética en la República Dominicana se manifiesta en dos vertientes interconectadas:
+
+1. **Pobreza energética absoluta:** Familias cuyos ingresos del hogar resultan insuficientes para cubrir la canasta básica de bienes y servicios y para las cuales el pago de una factura eléctrica a costo real representaría una proporción desproporcionada de su presupuesto mensual.
+2. **Pobreza de calidad de servicio:** Hogares y microempresas que, aun teniendo capacidad o disposición de pago, reciben un servicio discontinuo y de baja calidad. Esto los obliga a incurrir en un sobrecosto para adquirir sistemas privados de respaldo, tales como inversores con bancos de baterías profundas, plantas eléctricas alimentadas por diésel o gasolina y reguladores de voltaje para proteger electrodomésticos de sobretensiones.
+
+El uso masivo de sistemas de respaldo privados crea una distorsión económica no siempre contabilizada en las estadísticas oficiales. Un hogar de clase media que invierte miles de pesos en mantener un sistema de inversor y baterías paga dos veces por la energía: una vez a la distribuidora por la electricidad deficiente que recibe cuando la red está activa, y otra vez a través del costo amortizado de capital y degradación de baterías necesario para suplir los periodos de apagón. Esta realidad debilita la disposición a pagar la factura formal. Surge así la denominada "cultura del no pago", una postura racionalizada por sectores de la población que perciben el impago o la manipulación del medidor no como un delito o una infracción comercial, sino como una compensación o retribución ante un servicio que juzgan malo, costoso e impredecible.
+
+
+[Servicio de Red Inestable y Apagones Recurrentes]
+                      │
+                      ▼
+[Gasto Privado en Respaldos (Inversores/Baterías/Generadores)]
+                      │
+                      ▼
+[Percepción Ciudadana de Doble Costo e Injusticia Servicio/Precio]
+                      │
+                      ▼
+[Racionalización Social del Impago y el Fraude Eléctrico]
+                      │
+                      ▼
+[Pérdidas Financieras en EDEs y Menor Inversión en Redes] ─── (Cierra el ciclo)
+
+
+Por otro lado, la política de subsidios sociales focalizados ha mostrado limitaciones en su diseño e implementación. El programa *Bonoluz*, administrado a través de la Administradora de Subsidios Sociales (ADESS) y fundamentado en el mapa de pobreza del Sistema Único de Beneficiarios (SIUBEN), fue concebido para transferir un monto económico directo a las familias en extrema vulnerabilidad para subvencionar un consumo básico mensual de subsistencia (estimado en torno a los 100 kWh/mes).
+
+Sin embargo, el impacto del *Bonoluz* en la salud financiera del sector ha sido acotado por varias razones:
+
+* **Cobertura incompleta e inclusión errónea:** Persisten sesgos de inclusión y exclusión en el padrón de beneficiarios. Hogares vulnerables que carecen de medidor formal no pueden acceder al subsidio, mientras que usuarios que han mejorado su nivel socioeconómico continúan percibiendo la transferencia por falta de depuración periódica de las bases de datos.
+* **Incentivo al consumo no medido:** En barrios beneficiados por intervenciones comunitarias, la falta de medición individualizada hace que el usuario reciba la transferencia o el subsidio implícito sin que exista un medidor que controle si su consumo real es de 100 kWh o de 500 kWh. Al no haber consecuencia comercial ante el sobreconsumo, la demanda en estos circuitos se dispara, sobrecargando los transformadores de distribución y acelerando su falla física.
+* **Subsidios implícitos no focalizados:** Más allá del *Bonoluz*, el mayor volumen de subsidio estatal no se otorga a través de la tarjeta social, sino mediante la congelación de los escalones inferiores de la tarifa residencial para todos los usuarios del país, independientemente de su nivel socioeconómico. Esto significa que hogares de ingresos altos o medios que consumen dentro de los tramos subvencionados reciben un auxilio económico del Estado que no necesitan, configurando un esquema altamente regresivo desde el punto de vista fiscal.
+
+
+### La trampa de la ineficiencia sistémica
+
+La persistencia del problema eléctrico en la República Dominicana entre 2015 y 2025 demuestra que las intervenciones aisladas no logran romper la inercia del déficit. La adición de megavatios de generación eficientes e hidrógenos o renovables, si bien evita el desabastecimiento físico y reduce el costo medio de producción en la barra de transmisión, resulta insuficiente cuando un tercio de la energía inyectada a la red se pierde en el segmento de la distribución sin ser facturada ni cobrada.
+
+El sector eléctrico dominicano ha permanecido atrapado en una trampa de ineficiencia donde cada componente del sistema refuerza la falla del otro:
+
+1. La **gobernanza politizada** e inestable desincentiva los planes de inversión continuos y de largo plazo en infraestructura comercial.
+2. Las **pérdidas no técnicas masivas** y la ineficiencia en el cobro destruyen el flujo de caja operativo de las empresas distribuidoras.
+3. El **déficit financiero resultante** exige transferencias multimillonarias del Gobierno Central, agotando el presupuesto que debería destinarse a la modernización tecnológica de las propias redes de distribución y transmisión.
+4. La **degradación de la red y la baja calidad del servicio** alimentan la cultura del no pago y la resistencia social al ajuste tarifario de costo técnico.
+5. La **vulnerabilidad ante shocks externos** en el precio de los combustibles expone periódicamente las finanzas públicas a expansiones no contempladas del déficit cuasifiscal.
+
+Desentrañar las causas de esta persistencia exige entender que el problema no es meramente tecnológico ni exclusivamente financiero; es un desafío de economía política y de institucionalidad regulatoria. Mientras la estructura de incentivos recompense la expansión de gasto corriente e ineficiencias comerciales por encima del desempeño técnico y la sostenibilidad financiera, el sistema continuará acumulando saldos deficitarios, haciendo que la factura invisible de la electricidad la sigan pagando, año tras año, los contribuyentes y el desarrollo económico de la República Dominicana.
