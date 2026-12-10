@@ -1,8 +1,9 @@
+import { readRuntimeSource } from "../tests/read-worker.mjs";
 import { readWorkerSource } from "../tests/read-worker.mjs";
 import fs from "node:fs";
 import path from "node:path";
 
-const runtime = fs.readFileSync(path.resolve("src/server/research-intelligence-runtime.ts"), "utf8");
+const runtime = readRuntimeSource();
 const worker = readWorkerSource();
 const preflight = fs.readFileSync(path.resolve("scripts/research-chapter-preflight.mjs"), "utf8");
 const localWorkerRunner = fs.readFileSync(path.resolve("scripts/run-research-worker-local.mjs"), "utf8");

@@ -1,3 +1,4 @@
+import { readAppSource } from "../tests/read-worker.mjs";
 import fs from "node:fs";
 import path from "node:path";
 
@@ -23,7 +24,7 @@ console.log("==========================================");
 console.log("BESTSELLER OS4 SUPREME TESTS");
 console.log("==========================================");
 
-const app = read("App.tsx");
+const app = readAppSource();
 const api = read("api/os4.ts");
 const ui = read("components/AutonomousPublishingOS.tsx");
 const orchestrator = read("src/lib/os4/orchestrator.ts");

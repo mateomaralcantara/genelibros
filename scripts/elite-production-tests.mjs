@@ -1,3 +1,4 @@
+import { readAppSource } from "../tests/read-worker.mjs";
 import fs from "node:fs";
 import path from "node:path";
 import { execSync } from "node:child_process";
@@ -40,7 +41,7 @@ console.log("==========================================");
 const pkgRaw = read("package.json");
 const pkg = JSON.parse(pkgRaw);
 
-const app = read("App.tsx");
+const app = readAppSource();
 const composer = read("api/composer.ts");
 const health = read("api/health.ts");
 const research = read("api/research.ts");

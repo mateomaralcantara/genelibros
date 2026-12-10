@@ -1,3 +1,5 @@
+
+import { readAppSource } from "../tests/read-worker.mjs";
 import fs from "node:fs";
 import path from "node:path";
 
@@ -18,7 +20,7 @@ function assert(name, condition) {
   console.log("✅ PASS:", name);
 }
 
-const app = read("App.tsx");
+const app = readAppSource();
 const gemini = read("src/lib/gemini.ts");
 const composer = read("api/composer.ts");
 const packageJson = read("package.json");
@@ -82,7 +84,7 @@ console.log("==========================================");
 
 const researchApi = read("api/research.ts");
 const exportApi = read("api/export.ts");
-const appFinal = read("App.tsx");
+const appFinal = readAppSource();
 const composerFinal = read("api/composer.ts");
 const sqlFinal = read("sql/elite-research-schema.sql");
 const researchContractFinal = read("src/lib/elite/elite-research-contract.ts");

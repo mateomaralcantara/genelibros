@@ -1,7 +1,8 @@
+import { readAppSource } from "../tests/read-worker.mjs";
 import fs from "node:fs";
 import assert from "node:assert/strict";
 
-const app = fs.readFileSync("App.tsx", "utf8");
+const app = readAppSource();
 const dash = fs.readFileSync("components/GenerationDashboard.tsx", "utf8");
 const pkg = JSON.parse(fs.readFileSync("package.json", "utf8"));
 
