@@ -62,6 +62,19 @@ RLS en las tablas de usuario; workers autenticados con secreto; funciones de col
 - Pruebas de punta a punta con Supabase real y LLM simulado.
 - Tests heredados desactualizados (ver `npm run evaluate`).
 
+## Skills por fase (`src/lib/skills/`)
+
+Cada una de las 23 fases (del prompt al cierre) tiene una `SkillSpec` con: misión, entradas, procedimiento paso a paso, reglas duras, prohibiciones, rúbrica puntuada (pesos suman 100), autocomprobación, fallos típicos, escalamiento y contrato de traspaso. `composeSkillBlock` la convierte en instrucciones que se anteponen al prompt del agente (≈600 tokens por llamada).
+
+| Archivo | Fases |
+|---|---|
+| `phases-intake.ts` | PROMPT_INTAKE, ACCESS_GATE, PROJECT_SETUP, OUTLINE |
+| `phases-design.ts` | MARKET, CONCEPT_BATTLE, AUTHOR_DNA, BLUEPRINT, RESEARCH, KNOWLEDGE_GRAPH, SIMULATION, CHIEF_APPROVAL |
+| `phases-production.ts` | WRITING, FACT_CHECK, QUALITY_COUNCIL (5 agentes con enfoque propio), MASTER_EDIT |
+| `phases-closing.ts` | REFINERY, PROVENANCE, PUBLISH_GATE, PUBLISHING, EXPORT, LAUNCH, LEARNING |
+
+**Conectadas al runtime:** los 18 agentes de OS4 (`os4-runtime.ts`) y el escritor de capítulos (fase WRITING). **Solo documentadas (spec disponible, aún sin inyectar):** ACCESS_GATE, PROJECT_SETUP, OUTLINE, PROMPT_INTAKE, REFINERY, PROVENANCE, PUBLISH_GATE y EXPORT, porque son código determinístico o usan prompts propios de otros subsistemas. `tests/unit/skills.test.mjs` exige que toda fase tenga skill completa.
+
 ## Estructura modular (refactor de tamaño de archivos)
 
 | Antes | Ahora |
