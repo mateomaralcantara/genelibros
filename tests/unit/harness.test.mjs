@@ -1,3 +1,4 @@
+import { readWorkerSource } from "../read-worker.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -28,7 +29,7 @@ test("el runtime de OS4 usa el pricing del harness y ya no devuelve 0 por modelo
   assert.doesNotMatch(src, /if \(!price\) return 0/);
 });
 test("el worker de Research reporta costo estimado con el pricing del harness", () => {
-  const src = fs.readFileSync("src/server/vercel-handlers/research-worker.ts", "utf8");
+  const src = readWorkerSource();
   assert.match(src, /estimateCostUsd/);
   assert.match(src, /research_claim_job_scoped/);
 });

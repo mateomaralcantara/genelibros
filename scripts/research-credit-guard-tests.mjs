@@ -1,8 +1,9 @@
+import { readWorkerSource } from "../tests/read-worker.mjs";
 import fs from "node:fs";
 import path from "node:path";
 
 const runtime = fs.readFileSync(path.resolve("src/server/research-intelligence-runtime.ts"), "utf8");
-const worker = fs.readFileSync(path.resolve("src/server/vercel-handlers/research-worker.ts"), "utf8");
+const worker = readWorkerSource();
 const preflight = fs.readFileSync(path.resolve("scripts/research-chapter-preflight.mjs"), "utf8");
 const localWorkerRunner = fs.readFileSync(path.resolve("scripts/run-research-worker-local.mjs"), "utf8");
 const researchDevRunner = fs.readFileSync(path.resolve("scripts/run-research-vercel-dev-with-local-env.mjs"), "utf8");

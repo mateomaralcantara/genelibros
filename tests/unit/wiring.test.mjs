@@ -1,9 +1,10 @@
+import { readWorkerSource } from "../read-worker.mjs";
 // Comprueba que el Harness está CONECTADO al runtime real (no solo existe como librería).
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 
-const worker = fs.readFileSync("src/server/vercel-handlers/research-worker.ts", "utf8");
+const worker = readWorkerSource();
 test("worker de Research: reclamo scoped, ledger, presupuesto en USD y eventos", () => {
   assert.match(worker, /research_claim_job_scoped/);
   assert.match(worker, /new CostLedger\(/);

@@ -1,7 +1,8 @@
+import { readWorkerSource } from "../tests/read-worker.mjs";
 import fs from "node:fs";
 const read = (f) => fs.readFileSync(f, "utf8");
 const sql = read("sql/harness-p0-job-scope.sql");
-const worker = read("src/server/vercel-handlers/research-worker.ts");
+const worker = readWorkerSource();
 const guard = worker; // el Credit Guard está consolidado en el worker
 const runner = read("scripts/run-research-worker-local.mjs");
 const checks = [
