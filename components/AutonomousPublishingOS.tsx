@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import type { Project } from "../types";
+import { assertProvenanceGate } from "../src/lib/provenance-bibliography/client";
 import {
   runOs4AllChapters,
   runOs4Chapter,
@@ -365,6 +366,8 @@ const AutonomousPublishingOS: React.FC<Props> = ({
                 disabled={busy}
                 onClick={() =>
                   run(async () => {
+                    // PBI_12B_PUBLISHING_GATE: sin auditoría de bibliografía aprobada no hay plan de publicación.
+                    await assertProvenanceGate(project.id);
                     const publishing = await runOs4PublishingPlan(project, onEvent);
                     setPublishingPlan(publishing);
                   })

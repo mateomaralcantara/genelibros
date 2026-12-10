@@ -239,5 +239,4 @@ for (const r of rows) for (const c of r.checks.filter((x) => !x.ok)) console.log
 fs.mkdirSync(path.join(ROOT, "reports"), { recursive: true });
 fs.writeFileSync(path.join(ROOT, "reports", "evaluation-report.json"), JSON.stringify(report, null, 2));
 if (localOnlySecrets.length) console.log("\nAVISO: archivos .env locales (ignorados por git, no cuentan en la nota): " + localOnlySecrets.join(", ") + "\n  Si alguna vez se subieron o pegaron, rota esas claves.");
-if (localOnlySecrets.length) console.log("\nAVISO: .env locales ignorados por git (no cuentan en la nota): " + localOnlySecrets.join(", ") + "\n  Si alguna vez se subieron o pegaron, rota esas claves.");
 console.log("\nInforme JSON: reports/evaluation-report.json\n");

@@ -41,10 +41,10 @@ function factualHints(content:unknown) {
     /\b(?:18|19|20)\d{2}\b/,
     /\b\d+(?:[.,]\d+)?\s*%/,
     /\b(?:RD\$|US\$|\$|USD|DOP)\s*\d/i,
-    /\b\d+(?:[.,]\d+)?\s*(?:millones|mil millones|toneladas|hectÃƒÂ¡reas|km|MW|GW|kg|litros)\b/i,
-    /\b(?:ley|decreto|resoluciÃƒÂ³n|reglamento|artÃƒÂ­culo|norma)\s+(?:nÃƒÂºm\.?\s*)?\d+/i,
-    /\b(?:ministerio|instituto|organizaciÃƒÂ³n|universidad|banco central|FAO|ONU|OMS|BID|Banco Mundial)\b/i,
-    /\b(?:aumentÃƒÂ³|disminuyÃƒÂ³|creciÃƒÂ³|cayÃƒÂ³|representa|alcanzÃƒÂ³|registrÃƒÂ³|produjo|exportÃƒÂ³|importÃƒÂ³)\b/i,
+    /\b\d+(?:[.,]\d+)?\s*(?:millones|mil millones|toneladas|hectáreas|km|MW|GW|kg|litros)\b/i,
+    /\b(?:ley|decreto|resolución|reglamento|artículo|norma)\s+(?:núm\.?\s*)?\d+/i,
+    /\b(?:ministerio|instituto|organización|universidad|banco central|FAO|ONU|OMS|BID|Banco Mundial)\b/i,
+    /\b(?:aumentó|disminuyó|creció|cayó|representa|alcanzó|registró|produjo|exportó|importó)\b/i,
   ];
   return text.split(/(?<=[.!?])\s+/)
     .map(x=>x.trim())
@@ -101,7 +101,7 @@ async function chapterRows(db:any,project:any) {
     id:`outline-${i+1}`,
     type:"CHAPTER",
     chapter_number:Number(r?.chapter_number || i+1),
-    title:String(r?.chapter_title || r?.title || "").trim() || `CapÃƒÂ­tulo ${i+1}`,
+    title:String(r?.chapter_title || r?.title || "").trim() || `Capítulo ${i+1}`,
     content:"",
     status:"PENDING",
   })).filter((r:any)=>r.chapter_number>0);
@@ -273,7 +273,7 @@ async function buildPlan(db:any,userId:string,projectId:string) {
     zero_cost_plan:true,
     requires_explicit_authorization:true,
     project_id:projectId,
-    book_title:String(project?.title || "Libro sin tÃƒÂ­tulo"),
+    book_title:String(project?.title || "Libro sin título"),
     total_chapters:planned.length,
     total_words:planned.reduce((s:number,c:any)=>s+Number(c.words || 0),0),
     research_ready:planned.filter((x:any)=>x.research_status==="RESEARCH_READY").length,
@@ -316,9 +316,9 @@ function objective(chapter:any,bookTitle:string) {
     ?` Prioridades factuales detectadas sin LLM: ${hints.join(" | ")}`
     :"";
   return [
-    `Investigar y verificar el capÃƒÂ­tulo ${chapter.chapter_number} de "${bookTitle}".`,
-    "Verificar afirmaciones factuales, cifras, fechas, nombres propios, instituciones, normas, hechos histÃƒÂ³ricos y relaciones causales.",
-    "Priorizar fuentes clase A/B, conservar URL/DOI/ISBN, locator y excerpt exacto cuando estÃƒÂ© disponible.",
+    `Investigar y verificar el capítulo ${chapter.chapter_number} de "${bookTitle}".`,
+    "Verificar afirmaciones factuales, cifras, fechas, nombres propios, instituciones, normas, hechos históricos y relaciones causales.",
+    "Priorizar fuentes clase A/B, conservar URL/DOI/ISBN, locator y excerpt exacto cuando esté disponible.",
     "Producir sources, evidence y claims trazables para PBI 12B.",
     "No inventar referencias, cifras, fechas ni causalidades.",
     hintText,
@@ -631,7 +631,7 @@ export default async function handler(req:any,res:any) {
     }
 
     if(method!=="POST") {
-      return res.status(405).json({ok:false,error:"MÃƒÂ©todo no permitido."});
+      return res.status(405).json({ok:false,error:"Método no permitido."});
     }
 
     const action=String(req.body?.action || "plan");
@@ -672,7 +672,7 @@ if(action==="authorize_and_queue") {
       if(String(req.body?.authorization || "")!=="EXPLICIT_USER_APPROVAL") {
         return res.status(400).json({
           ok:false,
-          error:"Se requiere autorizaciÃƒÂ³n explÃƒÂ­cita antes de encolar Research 11D.",
+          error:"Se requiere autorización explícita antes de encolar Research 11D.",
         });
       }
       return res.status(200).json({
@@ -681,7 +681,7 @@ if(action==="authorize_and_queue") {
       });
     }
 
-    return res.status(400).json({ok:false,error:"AcciÃƒÂ³n Legacy Bootstrap no soportada."});
+    return res.status(400).json({ok:false,error:"Acción Legacy Bootstrap no soportada."});
   } catch(error:any) {
     return res.status(Number(error?.status || 500)).json({
       ok:false,

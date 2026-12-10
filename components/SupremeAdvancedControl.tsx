@@ -104,8 +104,8 @@ function buildResearchInput(args: {
     outline,
   }).slice(0, 24000);
   const researchObjective = chapterTitle
-    ? "Construir un dossier de investigaciÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â³n verificable, profundo y utilizable para el capÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â­tulo " + chapterNumber + ": " + chapterTitle + ". Prioriza fuentes primarias/secundarias de alta autoridad, contradicciones, claims y gaps."
-    : "Construir un dossier de investigaciÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â³n verificable y profundo para " + project.title + ".";
+    ? "Construir un dossier de investigación verificable, profundo y utilizable para el capítulo " + chapterNumber + ": " + chapterTitle + ". Prioriza fuentes primarias/secundarias de alta autoridad, contradicciones, claims y gaps."
+    : "Construir un dossier de investigación verificable y profundo para " + project.title + ".";
   const input: Record<string, unknown> = {};
   input["project_id"] = project.id;
   input["chapter_number"] = chapterNumber;
@@ -248,7 +248,7 @@ const SupremeAdvancedControl: React.FC<Props> = ({
       <div className="flex flex-wrap items-center gap-2">
         <div>
           <div className="text-[10px] uppercase tracking-[0.24em] text-cyan-300 font-black">SUPREME MISSION CONTROL 12A</div>
-          <div className="text-sm font-black text-white">Motores avanzados 11BÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÂ¢Ã¢â€šÂ¬Ã…â€œ11D ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â· gates ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â· candidatos ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â· rollback</div>
+          <div className="text-sm font-black text-white">Motores avanzados 11B–11D · gates · candidatos · rollback</div>
         </div>
         <button type="button" disabled={Boolean(busy)} onClick={() => act("refresh", async () => { await Promise.all([refreshResearch(), refreshDeep(), refreshRefinery()]); })} className="ml-auto rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-[10px] font-black disabled:opacity-40">REFRESCAR</button>
       </div>
@@ -256,13 +256,13 @@ const SupremeAdvancedControl: React.FC<Props> = ({
       <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-5 gap-2">
         {stages.map(([label, done]) => (
           <div key={label} className={"rounded-xl border px-3 py-2 text-[9px] font-black text-center " + (done ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-300" : "border-slate-800 bg-slate-900 text-slate-500")}>
-            {done ? "ÃƒÆ’Ã‚Â¢Ãƒâ€¦Ã¢â‚¬Å“ÃƒÂ¢Ã¢â€šÂ¬Ã…â€œ " : "ÃƒÆ’Ã‚Â°Ãƒâ€¦Ã‚Â¸ÃƒÂ¢Ã¢â€šÂ¬Ã‚ÂÃƒÂ¢Ã¢â€šÂ¬Ã¢â€žÂ¢ "}{label}
+            {done ? "✓ " : "🔒 "}{label}
           </div>
         ))}
       </div>
 
       <div className="grid grid-cols-1 xl:grid-cols-2 gap-3">
-        <Section title="02 ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â· RESEARCH INTELLIGENCE 11D" ready={researchReady}>
+        <Section title="02 · RESEARCH INTELLIGENCE 11D" ready={researchReady}>
           <div className="space-y-3">
 
             <div>
@@ -286,7 +286,7 @@ const SupremeAdvancedControl: React.FC<Props> = ({
               <textarea
                 value={researchObjective}
                 onChange={(e) => setResearchObjective(e.target.value)}
-                placeholder="Objetivo exacto, fuentes prioritarias, mÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â©tricas, restricciones y criterios de aprobaciÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â³n..."
+                placeholder="Objetivo exacto, fuentes prioritarias, métricas, restricciones y criterios de aprobación..."
                 className="w-full min-h-36 rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-xs text-slate-200"
               />
             </div>
@@ -392,7 +392,7 @@ const SupremeAdvancedControl: React.FC<Props> = ({
             </div>
 
             <div className="rounded-lg border border-slate-800 bg-slate-950/70 px-3 py-2 text-[9px] text-slate-400">
-              Research manual activo ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â· capÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â­tulo {chapterNumber} ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â· {researchDepth} ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â· mÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¡ximo {researchMaxSources} fuentes
+              Research manual activo · capítulo {chapterNumber} · {researchDepth} · máximo {researchMaxSources} fuentes
             </div>
 
           </div>
@@ -412,14 +412,14 @@ const SupremeAdvancedControl: React.FC<Props> = ({
           />
         </Section>
 
-        <Section title="05 ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â· DEEP WORK 11C" ready={researchReady}>
+        <Section title="05 · DEEP WORK 11C" ready={researchReady}>
           <div className="flex flex-wrap gap-2">
             <select value={deepDepth} onChange={(e) => setDeepDepth(e.target.value)} className="rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-xs">
               {DEEP_DEPTHS.map((x) => <option key={x} value={x}>{x}</option>)}
             </select>
             <button type="button" disabled={Boolean(busy) || !researchReady} onClick={() => act("deep", async () => {
               const chapter = outline.find((x: any) => Number(x?.chapter_number) === chapterNumber) || {};
-              const objective = "Producir el mejor candidato editorial posible para el capÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â­tulo " + chapterNumber + ": " + String(chapter?.chapter_title || chapter?.title || "") + ". Profundidad mÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¡xima, cero relleno, continuidad y rigor factual.";
+              const objective = "Producir el mejor candidato editorial posible para el capítulo " + chapterNumber + ": " + String(chapter?.chapter_title || chapter?.title || "") + ". Profundidad máxima, cero relleno, continuidad y rigor factual.";
               await enqueueDeepWork({ projectId: project.id, chapterNumber, objective, operation: "IMPROVE" as any, depth: deepDepth as any, targetWords });
               await refreshDeep();
               setPanel("deep");
@@ -428,23 +428,23 @@ const SupremeAdvancedControl: React.FC<Props> = ({
           </div>
           <div className="mt-2 flex flex-wrap gap-2 items-center">
             <select value={selectedDeepId} onChange={(e) => setSelectedDeepId(e.target.value)} className="min-w-56 rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-xs">
-              <option value="">ÃƒÆ’Ã†â€™Ãƒâ€¦Ã‚Â¡ltimo job</option>
-              {deepJobs.map((x) => <option key={idOf(x)} value={idOf(x)}>{idOf(x).slice(0, 10)} ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â· {statusOf(x)}{Boolean((x as any)?.is_applied) ? " ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â· APPLIED ÃƒÆ’Ã‚Â¢Ãƒâ€¦Ã¢â‚¬Å“ÃƒÂ¢Ã¢â€šÂ¬Ã…â€œ" : ""}</option>)}
+              <option value="">Último job</option>
+              {deepJobs.map((x) => <option key={idOf(x)} value={idOf(x)}>{idOf(x).slice(0, 10)} · {statusOf(x)}{Boolean((x as any)?.is_applied) ? " · APPLIED ✓" : ""}</option>)}
             </select>
             <button type="button" disabled={Boolean(busy) || !idOf(selectedDeep) || statusOf(selectedDeep) !== "COMPLETED" || Boolean((selectedDeep as any)?.is_applied)} onClick={() => act("apply-deep", async () => {
               const body = await applyDeepWorkCandidate({ projectId: project.id, jobId: idOf(selectedDeep) });
               const p = projectFrom(body); if (p) onProjectUpdated(p);
               await refreshDeep();
-            })} className="rounded-lg bg-emerald-700 hover:bg-emerald-600 px-3 py-2 text-xs font-black disabled:opacity-30">{Boolean((selectedDeep as any)?.is_applied) ? "APLICADO ÃƒÆ’Ã‚Â¢Ãƒâ€¦Ã¢â‚¬Å“ÃƒÂ¢Ã¢â€šÂ¬Ã…â€œ" : "APLICAR CANDIDATO"}</button>
+            })} className="rounded-lg bg-emerald-700 hover:bg-emerald-600 px-3 py-2 text-xs font-black disabled:opacity-30">{Boolean((selectedDeep as any)?.is_applied) ? "APLICADO ✓" : "APLICAR CANDIDATO"}</button>
           </div>
-          <Gate label="Deep Work Gate" ok={deepReady} detail={latestDeep ? (Boolean((latestDeep as any)?.is_applied) ? statusOf(latestDeep) + " ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â· APPLIED ÃƒÆ’Ã‚Â¢Ãƒâ€¦Ã¢â‚¬Å“ÃƒÂ¢Ã¢â€šÂ¬Ã…â€œ" : statusOf(latestDeep)) : "Pendiente"} />
+          <Gate label="Deep Work Gate" ok={deepReady} detail={latestDeep ? (Boolean((latestDeep as any)?.is_applied) ? statusOf(latestDeep) + " · APPLIED ✓" : statusOf(latestDeep)) : "Pendiente"} />
         </Section>
         {/* GENELIBROS_PBI_12B_PANEL */}
         {/* GENELIBROS_AUTH_CONNECTION_MONITOR */}
         <Section title="00 | AUTH & CONNECTION MONITOR" ready={true}>
           <AuthConnectionMonitor project={project} />
         </Section>
-        <Section title="07B Ãƒâ€šÃ‚Â· PROVENANCE & BIBLIOGRAPHY 12B" ready={researchReady}>
+        <Section title="07B · PROVENANCE & BIBLIOGRAPHY 12B" ready={researchReady}>
           <ProvenanceBibliography12B
             project={project}
             research={latestResearch || researchBody || profile?.research_bundle || null}
@@ -455,7 +455,7 @@ const SupremeAdvancedControl: React.FC<Props> = ({
           <LegacyManuscriptBootstrap12B3 project={project} />
         </Section>
 
-        <Section title="08 ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â· MANUSCRIPT AUDITOR 11B" ready={auditReady}>
+        <Section title="08 · MANUSCRIPT AUDITOR 11B" ready={auditReady}>
           <div className="flex flex-wrap gap-2">
             <button type="button" disabled={Boolean(busy) || !(deepReady || qualityReports.length > 0)} onClick={() => act("audit", async () => {
               const body = await auditProjectManuscript({ projectId: project.id, mode: "DEEP" as any, persist: true });
@@ -467,7 +467,7 @@ const SupremeAdvancedControl: React.FC<Props> = ({
           <Gate label="Audit Gate" ok={auditReady} detail={evaluationId ? "evaluation " + evaluationId.slice(0, 12) : "Pendiente"} />
         </Section>
 
-        <Section title="09 ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â· REFINERY EXECUTION 11B.3" ready={refineryReady}>
+        <Section title="09 · REFINERY EXECUTION 11B.3" ready={refineryReady}>
           <div className="flex flex-wrap gap-2">
             <select value={refineryMode} onChange={(e) => setRefineryMode(e.target.value)} className="rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-xs">
               {REFINERY_MODES.map((x) => <option key={x} value={x}>{x}</option>)}
@@ -481,15 +481,15 @@ const SupremeAdvancedControl: React.FC<Props> = ({
           </div>
           <div className="mt-2 flex flex-wrap gap-2 items-center">
             <select value={selectedRefineId} onChange={(e) => setSelectedRefineId(e.target.value)} className="min-w-56 rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-xs">
-              <option value="">ÃƒÆ’Ã†â€™Ãƒâ€¦Ã‚Â¡ltimo job</option>
-              {refineryJobs.map((x) => <option key={idOf(x)} value={idOf(x)}>{idOf(x).slice(0, 10)} ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â· {statusOf(x)}</option>)}
+              <option value="">Último job</option>
+              {refineryJobs.map((x) => <option key={idOf(x)} value={idOf(x)}>{idOf(x).slice(0, 10)} · {statusOf(x)}</option>)}
             </select>
             <button type="button" disabled={Boolean(busy) || !candidateVersionId} onClick={() => act("apply-refine", async () => {
               const body = await applyRefinementVersion(candidateVersionId);
               setLastApplyId(applyIdOf(body));
               const p = projectFrom(body); if (p) onProjectUpdated(p);
               await refreshRefinery();
-            })} className="rounded-lg bg-emerald-700 hover:bg-emerald-600 px-3 py-2 text-xs font-black disabled:opacity-30">APLICAR VERSIÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã…â€œN</button>
+            })} className="rounded-lg bg-emerald-700 hover:bg-emerald-600 px-3 py-2 text-xs font-black disabled:opacity-30">APLICAR VERSIÓN</button>
             <button type="button" disabled={Boolean(busy) || !lastApplyId} onClick={() => act("rollback", async () => {
               const body = await rollbackRefinementApply(lastApplyId);
               const p = projectFrom(body); if (p) onProjectUpdated(p);
@@ -518,7 +518,7 @@ const SupremeAdvancedControl: React.FC<Props> = ({
       } />
 
       <div className="text-[10px] text-slate-500 leading-relaxed">
-        Los botones de FACT CHECK y QUALITY COUNCIL continÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Âºan gobernados por el Council OS4 existente del panel superior. 12A no inventa endpoints nuevos: integra ÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Âºnicamente contratos pÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Âºblicos detectados en el repositorio y usa locks derivados del estado real.
+        Los botones de FACT CHECK y QUALITY COUNCIL continúan gobernados por el Council OS4 existente del panel superior. 12A no inventa endpoints nuevos: integra únicamente contratos públicos detectados en el repositorio y usa locks derivados del estado real.
       </div>
     </div>
   );
@@ -528,7 +528,7 @@ const Section: React.FC<{ title: string; ready: boolean; children: React.ReactNo
   <div className="rounded-xl border border-slate-800 bg-slate-900/80 p-3">
     <div className="flex items-center justify-between gap-2 mb-3">
       <div className="text-[10px] uppercase tracking-widest text-slate-300 font-black">{title}</div>
-      <div className={"text-[9px] font-black " + (ready ? "text-emerald-300" : "text-slate-500")}>{ready ? "READY ÃƒÆ’Ã‚Â¢Ãƒâ€¦Ã¢â‚¬Å“ÃƒÂ¢Ã¢â€šÂ¬Ã…â€œ" : "LOCKED / PENDING"}</div>
+      <div className={"text-[9px] font-black " + (ready ? "text-emerald-300" : "text-slate-500")}>{ready ? "READY ✓" : "LOCKED / PENDING"}</div>
     </div>
     {children}
   </div>
@@ -536,7 +536,7 @@ const Section: React.FC<{ title: string; ready: boolean; children: React.ReactNo
 
 const Gate: React.FC<{ label: string; ok: boolean; detail: string }> = ({ label, ok, detail }) => (
   <div className={"mt-3 rounded-lg border px-3 py-2 text-[10px] " + (ok ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-200" : "border-slate-800 bg-slate-950 text-slate-500")}>
-    <span className="font-black">{label}: </span>{ok ? "PASS" : "WAIT"} ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â· {detail}
+    <span className="font-black">{label}: </span>{ok ? "PASS" : "WAIT"} · {detail}
   </div>
 );
 

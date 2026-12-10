@@ -7,14 +7,14 @@ const server=fs.readFileSync("src/server/vercel-handlers/provenance-bootstrap.ts
 const supreme=fs.readFileSync("components/SupremeAdvancedControl.tsx","utf8");
 
 for(const marker of [
-  "PBI_12B4_RESEARCH_BATCH_COST_GUARD",
   "MAX FUENTES/JOB",
-  "MAX CALLS/JOB",
+  "MAX CALLS TOTAL",
   "MAX QUERIES/JOB",
   "FIRST PASS ONLY",
   "AUTORIZAR BATCH",
 ]) assert.ok(ui.includes(marker),`Falta ${marker}`);
 
+assert.ok(server.includes("PBI_12B4_RESEARCH_BATCH_COST_GUARD"),"Falta PBI_12B4_RESEARCH_BATCH_COST_GUARD en servidor");
 assert.match(client,/ResearchBatchGuardOptions/);
 assert.match(server,/PBI_12B4_RESEARCH_BATCH_COST_GUARD/);
 assert.match(server,/budgetGuard/);
@@ -24,7 +24,7 @@ assert.match(server,/maxSources/);
 assert.match(server,/firstPassOnly/);
 assert.match(server,/selected\.length\*maxCalls/);
 assert.ok(
-  supreme.includes("07C - RESEARCH BATCH + COST GUARD 12B.4"),
+  supreme.includes("07C - COMPLETION INTEGRITY + COST GUARD 12B.5"),
   "Supreme OS no contiene la etiqueta 12B.4",
 );
 assert.match(supreme,/LegacyManuscriptBootstrap12B3/);

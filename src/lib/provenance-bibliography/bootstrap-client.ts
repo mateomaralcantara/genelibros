@@ -31,7 +31,7 @@ export type LegacyBootstrapPlan = {
 async function authHeaders() {
   const { data } = await supabase.auth.getSession();
   const token = data.session?.access_token;
-  if (!token) throw new Error("Legacy Bootstrap: no hay sesiÃƒÂ³n activa.");
+  if (!token) throw new Error("Legacy Bootstrap: no hay sesión activa.");
   return { "content-type": "application/json", authorization: `Bearer ${token}` };
 }
 

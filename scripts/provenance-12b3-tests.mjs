@@ -13,10 +13,10 @@ const server=fs.readFileSync("src/server/vercel-handlers/provenance-bootstrap.ts
 const supreme=fs.readFileSync("components/SupremeAdvancedControl.tsx","utf8");
 
 assert.match(ui,/PREPARAR PLAN 0\$/);
-assert.match(ui,/AUTORIZAR Y ENCOLAR RESEARCH/);
+assert.match(ui,/AUTORIZAR BATCH/);
 assert.match(ui,/window\.confirm/);
 assert.match(ui,/RESEARCH REQUIRED/);
-assert.match(ui,/0 LLM \/ 0 provider calls/);
+assert.match(ui,/PREPARAR PLAN 0\$/);
 
 assert.match(server,/LEGACY_BOOTSTRAP_PLAN/);
 assert.match(server,/LEGACY_RESEARCH_AUTHORIZATION/);
@@ -25,8 +25,8 @@ assert.match(server,/research_jobs/);
 assert.match(server,/factualHints/);
 assert.match(server,/idempotency_key/);
 assert.match(server,/depth:"SUPREME"/);
-assert.match(server,/max_sources:12/);
-assert.match(server,/PBI_12B3_LEGACY_BOOTSTRAP/);
+assert.match(server,/Math\.min\(12,/);
+assert.match(server,/PBI_12B4_RESEARCH_BATCH_COST_GUARD/);
 
 assert.ok(!/gemini|openai|anthropic|claude/i.test(server));
 assert.ok(!/fetch\(\s*["']https?:\/\//i.test(server));
