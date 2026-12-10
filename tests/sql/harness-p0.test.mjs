@@ -132,3 +132,18 @@ test("harness_events: se puede insertar, es append-only y no es escribible por a
   const p = await db.query(`select has_table_privilege('authenticated','public.harness_events','insert') as i, has_table_privilege('anon','public.harness_events','delete') as d`);
   assert.deepEqual(p.rows[0], { i: false, d: false });
 });
+
+test("harness_events: la BD numera seq por job aunque cada tick envíe seq=1, y es append-only", { skip }, async () => {
+  const db = await freshDb();
+  await db.exec(fs.readFileSync("sql/harness-events.sql", "utf8"));
+  for (let i = 0; i < 3; i++) await db.query(`insert into public.harness_events(job_id,seq,type) values ($1,1,'JOB_CLAIMED')`, [ids.A]);
+  await db.query(`insert into public.harness_events(job_id,seq,type) values ($1,1,'BUDGET_PAUSED')`, [ids.A]);
+  await db.query(`insert into public.harness_events(job_id,seq,type) values ($1,1,'JOB_CLAIMED')`, [ids.B]);
+  const a = (await db.query(`select seq,type from public.harness_events where job_id=$1 order by id`, [ids.A])).rows;
+  assert.deepEqual(a.map((r) => r.seq), [1, 2, 3, 4]);
+  assert.equal(a[3].type, "BUDGET_PAUSED");
+  const b = (await db.query(`select seq from public.harness_events where job_id=$1`, [ids.B])).rows;
+  assert.deepEqual(b.map((r) => r.seq), [1], "cada job tiene su propia numeración");
+  await assert.rejects(() => db.query(`update public.harness_events set type='X'`), /append-only/);
+  await assert.rejects(() => db.query(`delete from public.harness_events`), /append-only/);
+});
