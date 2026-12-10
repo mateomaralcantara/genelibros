@@ -117,7 +117,8 @@ export const CLOSING_SKILLS: SkillSpec[] = [
     mission: "Generar archivos que se abran correctamente, con el texto íntegro, acentos correctos y estructura navegable.",
     inputs: ["Manuscrito final", "Especificaciones de formato", "Metadatos"],
     procedure: [
-      "Genera el formato pedido a partir de una única fuente de verdad (el manuscrito aprobado).",
+      "Valida el pedido en el servidor (/api/export: formato pdf, docx o epub; project_id obligatorio).",
+      "Genera el archivo en el cliente (utils/download.ts) a partir de una única fuente de verdad: el manuscrito aprobado.",
       "Conserva títulos, subtítulos, cursivas, listas y citas; aplica estilos de encabezado reales.",
       "Verifica codificación UTF-8 y acentos/ñ en el archivo resultante.",
       "Valida que el archivo se abre y que el nº de capítulos coincide con el índice.",
@@ -132,7 +133,7 @@ export const CLOSING_SKILLS: SkillSpec[] = [
       { criterion: "Validación de apertura", weight: 20, pass: "el archivo abre y coincide con el índice" },
     ],
     selfCheck: ["¿Contó las mismas palabras?", "¿Se abre el archivo?", "¿Los acentos se ven bien?"],
-    failureModes: ["Mojibake por codificación.", "EPUB sin tabla de contenidos."],
+    failureModes: ["Mojibake por codificación.", "EPUB sin tabla de contenidos.", "Brecha conocida: /api/export solo valida el contrato; el generador binario real vive en el cliente."],
     escalation: ["Fallo de generación → reportar y permitir reintento; no entregar parcial."],
     handoff: "Archivo(s) exportado(s) + {formato, palabras, capítulos, checksum}.",
   },

@@ -13,6 +13,10 @@ import type {
   RefinementPlanItem,
   RefinementResearchGap,
 } from "../lib/refinery-execution/types.js";
+import { skillForPhase, composeSkillBlock } from "../lib/skills/index.js";
+
+/** Skill de la fase REFINERY: la mejora es un delta trazable y reversible, no una reescritura opaca. */
+const REFINERY_SKILL = (() => { const spec = skillForPhase("REFINERY"); return spec ? composeSkillBlock(spec) : ""; })();
 
 type AnyRow = Record<string, any>;
 
@@ -128,6 +132,7 @@ async function generateJson(prompt: string, temperature = 0.12) {
     config: {
       temperature,
       responseMimeType: "application/json",
+      systemInstruction: REFINERY_SKILL || undefined,
     },
   });
   const text = clean(response?.text);

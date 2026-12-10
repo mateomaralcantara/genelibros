@@ -101,6 +101,7 @@ import { requireUserOrWorker } from '../src/server/request-auth.js';
 import { applyRetryAfter, QuotaExceededError } from '../src/server/rate-limit.js';
 import { guardPaidRequest } from '../src/server/request-guard.js';
 import { enforceQuota } from '../src/server/rate-limit.js';
+import { skillForPhase, composeSkillBlock } from '../src/lib/skills/index.js';
 import { assertFreePlanAllows, countWordsDeep, recordFreePlanUsage } from '../src/server/free-plan.js';
 
 /**
@@ -708,6 +709,19 @@ function buildSafeDossierFallback(state: Record<string, unknown>, reason: string
 }
 
 
+/**
+ * En la propuesta (expediente + índice) se anteponen las skills de recepción del prompt y de
+ * esquema de capítulos (src/lib/skills). Las demás acciones usan el prompt base.
+ */
+function systemPromptForAction(action: string): string {
+  if (action !== 'GENERATE_PROPOSAL') return SYSTEM_PROMPT;
+  const blocks = (['PROMPT_INTAKE', 'OUTLINE'] as const)
+    .map((phase) => skillForPhase(phase))
+    .filter((spec): spec is NonNullable<typeof spec> => Boolean(spec))
+    .map((spec) => composeSkillBlock(spec));
+  return [SYSTEM_PROMPT, ...blocks].join('\n\n');
+}
+
 export default async function handler(req: Record<string, unknown>, res: any) {
   // (Opcional) CORS preflight si algún día llamas desde otro dominio
   if (req.method === 'OPTIONS') return res.status(204).end();
@@ -847,7 +861,7 @@ export default async function handler(req: Record<string, unknown>, res: any) {
         },
       ],
       config: {
-        systemInstruction: SYSTEM_PROMPT,
+        systemInstruction: systemPromptForAction(getAction(task)),
         responseMimeType: 'application/json',
         maxOutputTokens: 12000,
         temperature: 0.25,
