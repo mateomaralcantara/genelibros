@@ -58,7 +58,7 @@ RLS en las tablas de usuario; workers autenticados con secreto; funciones de col
 ## 7. Pendiente (honesto)
 - Unificar las colas de Research, Deep Work, Refinery y Provenance bajo un único scheduler del Harness.
 - Que OS4 y el Composer compartan el mismo almacén de manuscrito y el contrato de evidencia.
-- Dividir `research-worker.ts` (~2 800 líneas) y `App.tsx` (~2 500) y reducir los `any`.
+- Reducir los `any` restantes (~870) tipando los datos reales de Supabase/Gemini (los 39 seguros ya se convirtieron con tsc como árbitro).
 - Pruebas de punta a punta con Supabase real y LLM simulado.
 - Tests heredados desactualizados (ver `npm run evaluate`).
 
