@@ -35,3 +35,23 @@ test("las consultas se deduplican y respetan el máximo", () => {
   assert.ok(q.length <= 2);
   assert.equal(new Set(q).size, q.length);
 });
+
+import { readDocxText, markdownToDocx } from "../../src/lib/bibliography-express/docx.ts";
+test("docx: escribir y volver a leer conserva títulos, cursiva y acentos", () => {
+  const md = "# Bibliografía\n\n## Capítulo 3: El arroz & la tierra\n\n- Pérez, J. (2020). *Título en cursiva*. Editorial <A>.\n";
+  const buf = markdownToDocx(md);
+  assert.equal(buf.subarray(0, 2).toString(), "PK");
+  const back = readDocxText(buf);
+  assert.match(back, /# Bibliografía/);
+  assert.match(back, /# Capítulo 3: El arroz & la tierra/);
+  assert.match(back, /Pérez, J\. \(2020\)\. Título en cursiva\. Editorial <A>\./);
+});
+test("docx: un manuscrito con títulos de Word se divide en capítulos", () => {
+  const md = "# Capítulo 1: Semillas\n\nEl 40 % de la producción cayó en 2019.\n\n# Capítulo 2: Agua\n\nSegún la FAO, el riego aumentó.\n";
+  const chapters = splitChapters(readDocxText(markdownToDocx(md)));
+  assert.deepEqual(chapters.map((c) => c.number), [1, 2]);
+  assert.match(chapters[0].text, /producción cayó/);
+});
+test("docx: rechaza archivos que no son .docx", () => {
+  assert.throws(() => readDocxText(Buffer.from("esto no es un zip, solo texto plano de relleno....")), /docx/i);
+});

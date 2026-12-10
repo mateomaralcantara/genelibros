@@ -23,3 +23,15 @@ npm run biblio:express:test
 - Fuentes en inglés casan mal con un manuscrito en español; usa `extraTerms`.
 - Estadística oficial (ONE, MA, Banco Central) no está en Crossref/OpenAlex: se añade a mano.
 - Nombres de autor de OpenAlex se parten por heurística (apellido = última palabra).
+
+## Manuscrito Word (.docx)
+
+El CLI acepta `.docx` directamente y puede devolver la bibliografía en `.docx` (sangría francesa APA y cursivas reales), sin dependencias nuevas:
+
+```
+npm run biblio:express -- "Sembrando el futuro.docx" --docx bibliografia.docx --out bibliografia.md --from-year 2010
+```
+
+- Para dividir por capítulos usa títulos que digan «Capítulo N: …» (con estilo Título/Heading de Word o en texto normal).
+- Si no hay encabezados «Capítulo N», todo el libro se trata como un solo capítulo y el CLI lo avisa.
+- Solo lee el texto del cuerpo (`word/document.xml`): no lee notas al pie, cuadros de texto ni imágenes.
