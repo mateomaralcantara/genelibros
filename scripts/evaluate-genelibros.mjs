@@ -105,7 +105,7 @@ const secretHits = files.filter((f) => !/\.(png|jpg|pdf|webp|lock)$|package-lock
 const envTracked = files.filter((f) => /(^|\/)\.env(\.|$)/.test(f) && !/example|sample|template/.test(f) || /\.tmp-.*env/.test(f));
 const rlsFiles = sqlFiles.filter((f) => /enable row level security/i.test(read(f))).length;
 const handlers = files.filter((f) => /^src\/server\/vercel-handlers\/.+\.ts$/.test(f));
-const authHandlers = handlers.filter((f) => /request-auth|requireUser|authenticate|x-.*-worker-secret|WORKER_SECRET|rate-limit|checkRateLimit/i.test(read(f)));
+const authHandlers = handlers.filter((f) => /request-auth|requireUser|authenticate|auth\.getUser\(|x-.*-worker-secret|WORKER_SECRET|rate-limit|checkRateLimit/i.test(read(f)));
 const gitignore = read(".gitignore");
 const ignoresSecrets = /\.env/.test(gitignore) && /\.tmp-vercel/.test(gitignore);
 
