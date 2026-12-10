@@ -198,7 +198,7 @@ function extractObject(text: string): string | null {
   return null;
 }
 
-function parseJson(text: string): any {
+function parseJson(text: string): unknown {
   const clean = cleanJson(text);
   try {
     return JSON.parse(clean);
@@ -286,7 +286,7 @@ export async function runOs4ServerAgent<T = any>(args: {
       responseMimeType: "application/json",
       maxOutputTokens: maxTokens(args.agent),
       temperature: temperature(args.agent),
-    } as any,
+    } as unknown,
   });
 
   let output: any;
@@ -309,12 +309,12 @@ export async function runOs4ServerAgent<T = any>(args: {
         responseMimeType: "application/json",
         maxOutputTokens: maxTokens(args.agent),
         temperature: 0,
-      } as any,
+      } as unknown,
     });
     output = parseJson(response.text || "");
   }
 
-  const usage: any = (response as any)?.usageMetadata || {};
+  const usage: Record<string, unknown> = (response as any)?.usageMetadata || {};
   const inputTokens = Number(usage.promptTokenCount ?? usage.inputTokenCount ?? 0) || 0;
   const outputTokens = Number(usage.candidatesTokenCount ?? usage.outputTokenCount ?? 0) || 0;
 
@@ -392,7 +392,7 @@ export async function writeOs4Chapter(args: {
     config: {
       maxOutputTokens: Math.min(32000, Math.max(12000, Math.floor(targetWords * 3.1))),
       temperature: 0.48,
-    } as any,
+    } as unknown,
   });
 
   const text = String(response.text || "")
@@ -404,7 +404,7 @@ export async function writeOs4Chapter(args: {
     throw new Error(`OS4 durable writer: capítulo ${args.chapterNumber} demasiado corto.`);
   }
 
-  const usage: any = (response as any)?.usageMetadata || {};
+  const usage: Record<string, unknown> = (response as any)?.usageMetadata || {};
   const inputTokens = Number(usage.promptTokenCount ?? usage.inputTokenCount ?? 0) || 0;
   const outputTokens = Number(usage.candidatesTokenCount ?? usage.outputTokenCount ?? 0) || 0;
 

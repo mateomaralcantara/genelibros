@@ -15,12 +15,12 @@ export { MIN_GENERATED_WORDS, hasGeneratedText } from "./editor";
 
 /** Texto actual de una sección: "proposal", "intro" o "chap-N". */
 export function sectionText(project: Project | null | undefined, sectionId: string): string {
-  const st: any = (project as any)?.state ?? {};
+  const st: any = (project as { state?: unknown })?.state ?? {};
   if (sectionId === "proposal") return ensureString(st.proposal?.text, "");
   if (sectionId === "intro") return ensureString(st.introduction?.text, "");
   const n = Number(/^chap-(\d+)$/.exec(sectionId)?.[1] ?? 0) || 0;
   if (!n) return "";
-  const ch = ensureArray<any>(st.chapters, []).find((c: any) => Number(c?.chapter_number ?? 0) === n);
+  const ch = ensureArray<any>(st.chapters, []).find((c: Record<string, unknown>) => Number(c?.chapter_number ?? 0) === n);
   return ensureString(ch?.text, "");
 }
 
@@ -30,9 +30,9 @@ export function sectionIsGenerated(project: Project | null | undefined, sectionI
 
 /** Números de capítulo del índice. */
 function outlineChapters(project: Project): number[] {
-  const st: any = (project as any).state ?? {};
-  return ensureArray<any>(st.outline_12, [])
-    .map((o: any) => Number(o?.chapter_number ?? 0) || 0)
+  const st: Record<string, unknown> = (project as any).state ?? {};
+  return ensureArray<unknown>(st.outline_12, [])
+    .map((o: Record<string, unknown>) => Number(o?.chapter_number ?? 0) || 0)
     .filter((n: number) => n > 0);
 }
 

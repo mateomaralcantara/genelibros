@@ -456,12 +456,12 @@ export function buildFallbackOutline(count: number, seed: string, targetWords: n
   });
 }
 
-export function normalizeOutlineTitles(outline: any[], fallbackSeed: string, defaultChapterWords: number): any[] {
+export function normalizeOutlineTitles(outline: unknown[], fallbackSeed: string, defaultChapterWords: number): any[] {
   const safeFallback = cleanSeedForOutlineContext(fallbackSeed);
   const explicitTitles = extractChapterTitlesFromIdea(fallbackSeed);
 
-  return ensureArray<any>(outline, [])
-    .map((o: any, idx: number) => {
+  return ensureArray<unknown>(outline, [])
+    .map((o: Record<string, unknown>, idx: number) => {
       const n = Number(o?.chapter_number ?? idx + 1) || idx + 1;
       const fallback = pickFallbackChapterTitle(
         n - 1,
@@ -501,14 +501,14 @@ export function normalizeOutlineTitles(outline: any[], fallbackSeed: string, def
  * - Si viene corto => completamos con fallback.
  */
 export function ensureOutlineForProject(proj: Project, desiredCount: number, seed: string, defaultChapterWords: number): Project {
-  const st: any = (proj as any).state ?? {};
-  const rawOutline: any[] = Array.isArray(st?.outline_12) ? st.outline_12 : [];
+  const st: Record<string, unknown> = (proj as any).state ?? {};
+  const rawOutline: unknown[] = Array.isArray(st?.outline_12) ? st.outline_12 : [];
   const outline = normalizeOutlineTitles(rawOutline, seed, defaultChapterWords);
   const desired = clampInt(desiredCount, 1, 120);
 
   // 1) Si no hay outline pero ya hay capítulos, reconstruimos títulos desde capítulos.
   if (!outline.length) {
-    const chs: any[] = Array.isArray(st?.chapters) ? st.chapters : [];
+    const chs: Record<string, unknown>[] = Array.isArray(st?.chapters) ? st.chapters : [];
     const byNum = new Map<number, any>();
     for (const c of chs) {
       const n = Number(c?.chapter_number ?? 0) || 0;

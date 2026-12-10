@@ -1,3 +1,4 @@
+import type { ErrorLike } from "../error-like.js";
 import type { Project } from "../../../types";
 import type { ComposerTask } from "../types.local";
 import {
@@ -82,7 +83,8 @@ async function trackedAgent<T>(args: {
     });
     await insertOs4AgentRun(args.projectId, args.action, response, args.inputSummary);
     return response.output;
-  } catch (error: any) {
+  } catch (error_: unknown) {
+    const error = error_ as ErrorLike;
     await insertOs4FailedAgentRun({
       projectId: args.projectId,
       agent: args.agent,
@@ -95,12 +97,12 @@ async function trackedAgent<T>(args: {
 }
 
 function blueprintToOutline(blueprint: Os4Blueprint) {
-  return ensureArray<any>(blueprint?.chapters, []).map((chapter: any, index) => ({
+  return ensureArray<unknown>(blueprint?.chapters, []).map((chapter: Record<string, unknown>, index) => ({
     chapter_number: Number(chapter?.chapter_number ?? index + 1),
     chapter_title: ensureString(chapter?.chapter_title, `Capítulo ${index + 1}`),
     objective: ensureString(chapter?.objective, ""),
-    key_points: ensureArray<any>(chapter?.key_points, []).map(String),
-    subheads_h2: ensureArray<any>(chapter?.subheads_h2, []).map(String),
+    key_points: ensureArray<unknown>(chapter?.key_points, []).map(String),
+    subheads_h2: ensureArray<unknown>(chapter?.subheads_h2, []).map(String),
     tools_frameworks: [],
     exercises: [],
     deliverable: "",
@@ -109,22 +111,22 @@ function blueprintToOutline(blueprint: Os4Blueprint) {
     target_words: Math.max(800, Number(chapter?.target_words ?? 3000) || 3000),
     os4: {
       chapter_thesis: ensureString(chapter?.chapter_thesis, ""),
-      required_facts: ensureArray<any>(chapter?.required_facts, []).map(String),
-      source_needs: ensureArray<any>(chapter?.source_needs, []).map(String),
-      contradiction_checks: ensureArray<any>(chapter?.contradiction_checks, []).map(String),
+      required_facts: ensureArray<unknown>(chapter?.required_facts, []).map(String),
+      source_needs: ensureArray<unknown>(chapter?.source_needs, []).map(String),
+      contradiction_checks: ensureArray<unknown>(chapter?.contradiction_checks, []).map(String),
     },
   }));
 }
 
 function replaceChapterText(project: Project, chapterNumber: number, text: string): Project {
-  const state: any = JSON.parse(JSON.stringify(project.state || {}));
+  const state: Record<string, unknown> = JSON.parse(JSON.stringify(project.state || {}));
   const chapters = ensureArray<any>(state.chapters, []);
   const index = chapters.findIndex(
-    (x: any) => Number(x?.chapter_number ?? 0) === chapterNumber
+    (x: Record<string, unknown>) => Number(x?.chapter_number ?? 0) === chapterNumber
   );
   const outline = ensureArray<any>(state.outline_12, []);
   const o = outline.find(
-    (x: any) => Number(x?.chapter_number ?? 0) === chapterNumber
+    (x: Record<string, unknown>) => Number(x?.chapter_number ?? 0) === chapterNumber
   );
 
   const chapter = {
@@ -144,7 +146,7 @@ function replaceChapterText(project: Project, chapterNumber: number, text: strin
   else chapters.push(chapter);
 
   state.chapters = chapters.sort(
-    (a: any, b: any) =>
+    (a: Record<string, unknown>, b: Record<string, unknown>) =>
       (Number(a?.chapter_number ?? 0) || 0) -
       (Number(b?.chapter_number ?? 0) || 0)
   );
@@ -156,21 +158,21 @@ function replaceChapterText(project: Project, chapterNumber: number, text: strin
     ...project,
     state: normalized,
     master_document: {
-      ...(project.master_document as any),
+      ...(project.master_document as Record<string, unknown>),
       title: project.title,
       text: master,
       chunks: [{ index: 1, total: 1, text: master }],
     },
   } as Project;
 
-  (next as any).generation_progress = recomputeGenerationProgress(next);
+  (next as { generation_progress?: unknown }).generation_progress = recomputeGenerationProgress(next);
   return next;
 }
 
 async function persistChapter(project: Project, chapterNumber: number) {
   const state: any = project.state || {};
   const chapter = ensureArray<any>(state.chapters, []).find(
-    (x: any) => Number(x?.chapter_number ?? 0) === chapterNumber
+    (x: Record<string, unknown>) => Number(x?.chapter_number ?? 0) === chapterNumber
   );
   if (!chapter) throw new Error(`OS4: capítulo ${chapterNumber} no encontrado.`);
 
@@ -187,9 +189,9 @@ async function persistChapter(project: Project, chapterNumber: number) {
 
   await updateProject(project.id, {
     title: project.title,
-    dossier: (state as any).dossier || {},
-    outline_12: ensureArray<any>((state as any).outline_12, []),
-    continuity_pack: (state as any).continuity_pack || {},
+    dossier: (state as Record<string, unknown>).dossier || {},
+    outline_12: ensureArray<unknown>((state as Record<string, unknown>).outline_12, []),
+    continuity_pack: (state as Record<string, unknown>).continuity_pack || {},
   });
 
   const masterText = await buildMasterServer(project.id);
@@ -198,7 +200,7 @@ async function persistChapter(project: Project, chapterNumber: number) {
   return {
     ...project,
     master_document: {
-      ...(project.master_document as any),
+      ...(project.master_document as Record<string, unknown>),
       title: project.title,
       text: masterText,
       chunks: [{ index: 1, total: 1, text: masterText }],
@@ -212,12 +214,12 @@ async function collectResearch(
   maxQueries: number,
   onProgress?: (message: string) => void
 ): Promise<Os4ResearchBundle> {
-  const allSources: any[] = [];
-  const allFacts: any[] = [];
+  const allSources: unknown[] = [];
+  const allFacts: Record<string, unknown>[] = [];
   const contexts: string[] = [];
 
   const queries = ensureArray<any>(plan?.queries, [])
-    .filter((x: any) => x?.query)
+    .filter((x: Record<string, unknown>) => x?.query)
     .slice(0, Math.max(1, maxQueries));
 
   for (let i = 0; i < queries.length; i++) {
@@ -235,7 +237,8 @@ async function collectResearch(
       allSources.push(...result.sources);
       allFacts.push(...result.facts);
       if (result.research_context) contexts.push(result.research_context);
-    } catch (error: any) {
+    } catch (error_: unknown) {
+      const error = error_ as ErrorLike;
       contexts.push(
         `INVESTIGACIÓN PENDIENTE: ${q}\nMotivo: ${String(
           error?.message || error
@@ -245,7 +248,7 @@ async function collectResearch(
   }
 
   const uniqueSources = Array.from(
-    new Map(allSources.map((s: any) => [String(s?.url || s?.title), s])).values()
+    new Map(allSources.map((s: Record<string, unknown>) => [String(s?.url || s?.title), s])).values()
   );
 
   const coverage =
@@ -283,9 +286,9 @@ export async function runOs4Preproduction(
       action: "ANALYZE_MARKET",
       payload: {
         title: project.title,
-        topic: (project.state as any)?.book_topic || "",
-        audience: (project.state as any)?.audience || "",
-        current_outline: (project.state as any)?.outline_12 || [],
+        topic: (project.state as { book_topic?: unknown })?.book_topic || "",
+        audience: (project.state as { audience?: unknown })?.audience || "",
+        current_outline: (project.state as { outline_12?: unknown })?.outline_12 || [],
       },
       inputSummary: project.title,
     });
@@ -464,7 +467,7 @@ export async function runOs4Preproduction(
       message: "Chief Editor realizando aprobación preproducción.",
     });
 
-    const chiefApproval: any = await trackedAgent({
+    const chiefApproval: Record<string, unknown> = await trackedAgent({
       projectId: project.id,
       agent: "CHIEF_EDITOR",
       action: "APPROVE_PREPRODUCTION",
@@ -504,9 +507,9 @@ export async function runOs4Preproduction(
       central_thesis: blueprint.central_thesis,
       research_coverage_score: researchBundle.coverage_score,
     };
-    (state as any).research_context = researchBundle.compiled_context;
-    (state as any).author_dna = authorDNA || undefined;
-    (state as any).knowledge_graph = knowledgeGraph;
+    (state as Record<string, unknown>).research_context = researchBundle.compiled_context;
+    (state as Record<string, unknown>).author_dna = authorDNA || undefined;
+    (state as Record<string, unknown>).knowledge_graph = knowledgeGraph;
 
     const normalized = normalizeProjectState(state);
     const nextProject: Project = {
@@ -514,23 +517,23 @@ export async function runOs4Preproduction(
       title: blueprint.selected_title || project.title,
       state: normalized,
       master_document: {
-        ...(project.master_document as any),
+        ...(project.master_document as Record<string, unknown>),
         title: blueprint.selected_title || project.title,
         text: buildMasterFromState(normalized, blueprint.selected_title || project.title),
         chunks: [],
       },
     } as Project;
 
-    (nextProject as any).generation_progress =
+    (nextProject as { generation_progress?: unknown }).generation_progress =
       recomputeGenerationProgress(nextProject);
 
     await updateProject(project.id, {
       title: nextProject.title,
       audience: blueprint.audience,
       tone_style: blueprint.tone_style,
-      dossier: (normalized as any).dossier || {},
+      dossier: (normalized as { dossier?: unknown }).dossier || {},
       outline_12: outline,
-      continuity_pack: (normalized as any).continuity_pack || {},
+      continuity_pack: (normalized as { continuity_pack?: unknown }).continuity_pack || {},
     });
 
     const overall = clampScore(
@@ -569,8 +572,8 @@ export async function runOs4Preproduction(
 }
 
 function chapterText(project: Project, n: number): string {
-  const ch = ensureArray<any>((project.state as any)?.chapters, []).find(
-    (x: any) => Number(x?.chapter_number ?? 0) === n
+  const ch = ensureArray<any>((project.state as { chapters?: unknown })?.chapters, []).find(
+    (x: Record<string, unknown>) => Number(x?.chapter_number ?? 0) === n
   );
   return ensureString(ch?.text, "");
 }
@@ -582,18 +585,18 @@ async function councilRound(args: {
   profile: Os4Profile | null;
   iteration: number;
 }): Promise<Os4QualityReport> {
-  const outline = ensureArray<any>((args.project.state as any)?.outline_12, []);
+  const outline = ensureArray<unknown>((args.project.state as { outline_12?: unknown })?.outline_12, []);
   const chapterPlan = outline.find(
-    (x: any) => Number(x?.chapter_number ?? 0) === args.chapterNumber
+    (x: Record<string, unknown>) => Number(x?.chapter_number ?? 0) === args.chapterNumber
   );
 
-  const previousChapters = ensureArray<any>(
-    (args.project.state as any)?.chapters,
+  const previousChapters = ensureArray<unknown>(
+    (args.project.state as { chapters?: unknown })?.chapters,
     []
   )
-    .filter((x: any) => Number(x?.chapter_number ?? 0) < args.chapterNumber)
+    .filter((x: Record<string, unknown>) => Number(x?.chapter_number ?? 0) < args.chapterNumber)
     .slice(-3)
-    .map((x: any) => ({
+    .map((x: Record<string, unknown>) => ({
       chapter_number: x.chapter_number,
       title: x.title,
       tail: ensureString(x.text, "").slice(-3500),
@@ -618,21 +621,21 @@ async function councilRound(args: {
       payload: shared,
       inputSummary: `Fact check chapter ${args.chapterNumber}`,
     }),
-    trackedAgent<any>({
+    trackedAgent<unknown>({
       projectId: args.project.id,
       agent: "CONTINUITY_EDITOR",
       action: "REVIEW_CHAPTER",
       payload: shared,
       inputSummary: `Continuity chapter ${args.chapterNumber}`,
     }),
-    trackedAgent<any>({
+    trackedAgent<unknown>({
       projectId: args.project.id,
       agent: "STYLE_EDITOR",
       action: "REVIEW_CHAPTER",
       payload: shared,
       inputSummary: `Style chapter ${args.chapterNumber}`,
     }),
-    trackedAgent<any>({
+    trackedAgent<unknown>({
       projectId: args.project.id,
       agent: "ADVERSARIAL_CRITIC",
       action: "ATTACK_CHAPTER",
@@ -654,7 +657,7 @@ async function councilRound(args: {
     normalizeAgentReview("ADVERSARIAL_CRITIC", adversarialRaw),
   ];
 
-  const judge = await trackedAgent<any>({
+  const judge = await trackedAgent<unknown>({
     projectId: args.project.id,
     agent: "QUALITY_JUDGE",
     action: "JUDGE_COUNCIL",
@@ -692,7 +695,7 @@ export async function runOs4Chapter(
     message: `Generando capítulo ${chapterNumber} con contexto Supreme.`,
   });
 
-  const stateForComposer: any = JSON.parse(
+  const stateForComposer: Record<string, unknown> = JSON.parse(
     JSON.stringify(project.state || {})
   );
   stateForComposer.research_context =
@@ -713,7 +716,7 @@ export async function runOs4Chapter(
     model:
       (import.meta as any).env?.VITE_GEMINI_MODEL ||
       "gemini-3.1-flash-lite",
-    isDev: Boolean((import.meta as any).env?.DEV),
+    isDev: Boolean((import.meta as { env?: { DEV?: unknown } }).env?.DEV),
     devApiKey: (import.meta as any).env?.VITE_GEMINI_API_KEY || "",
   });
 
@@ -770,7 +773,7 @@ export async function runOs4Chapter(
 
     if (iteration >= maxRepairs) break;
 
-    const rewrite: any = await trackedAgent({
+    const rewrite: Record<string, unknown> = await trackedAgent({
       projectId: project.id,
       agent: "REWRITE_EDITOR",
       action: "REWRITE_CHAPTER",
@@ -837,12 +840,12 @@ export async function runOs4AllChapters(
   }
 ): Promise<Project> {
   let current = project;
-  const outline = ensureArray<any>((current.state as any)?.outline_12, []);
+  const outline = ensureArray<any>((current.state as { outline_12?: unknown })?.outline_12, []);
   const qualityHistory = await listOs4QualityReports(project.id).catch(() => []);
   const approvedChapters = new Set(
     qualityHistory
-      .filter((row: any) => row?.status === "APPROVED")
-      .map((row: any) => Number(row?.chapter_number ?? 0))
+      .filter((row: Record<string, unknown>) => row?.status === "APPROVED")
+      .map((row: Record<string, unknown>) => Number(row?.chapter_number ?? 0))
       .filter(Boolean)
   );
 
@@ -904,7 +907,7 @@ export async function runOs4MasterAudit(
       title: project.title,
       blueprint: profile?.blueprint,
       master_text: ensureString(
-        (project.master_document as any)?.text,
+        (project.master_document as Record<string, unknown>)?.text,
         ""
       ).slice(0, 90000),
       quality_history_note:
@@ -948,9 +951,9 @@ export async function runOs4PublishingPlan(
   });
 
   const profile = await getOs4Profile(project.id);
-  const masterText = ensureString((project.master_document as any)?.text, "");
+  const masterText = ensureString((project.master_document as Record<string, unknown>)?.text, "");
 
-  const output: any = await trackedAgent({
+  const output: Record<string, unknown> = await trackedAgent({
     projectId: project.id,
     agent: "PUBLISHING_DIRECTOR",
     action: "BUILD_PUBLISHING_PACKAGE",
@@ -975,7 +978,7 @@ export async function runOs4PublishingPlan(
       ? "WAITING_APPROVAL"
       : "COMPLETED",
     overall_score: score || profile?.overall_score || 0,
-  } as any);
+  } as unknown);
 
   emit(project.id, onEvent, {
     stage: "PUBLISHING",
@@ -1009,7 +1012,7 @@ export async function runOs4LaunchPlan(
       market: profile?.market,
       blueprint: profile?.blueprint,
       master_excerpt: ensureString(
-        (project.master_document as any)?.text,
+        (project.master_document as Record<string, unknown>)?.text,
         ""
       ).slice(0, 32000),
     },

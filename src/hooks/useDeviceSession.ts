@@ -103,7 +103,7 @@ export function useDeviceSession(userId: string | null | undefined, hasAccess: b
         if (activeErr) throw activeErr;
 
         const row = Array.isArray(activeData) ? activeData[0] : activeData;
-        const hasOther = Boolean((row as any)?.has_other_active_device);
+        const hasOther = Boolean((row as Record<string, unknown>)?.has_other_active_device);
 
         if (hasOther) {
           setOtherDevice({

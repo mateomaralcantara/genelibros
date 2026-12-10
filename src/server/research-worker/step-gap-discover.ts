@@ -1,3 +1,4 @@
+import type { ErrorLike } from "../../lib/error-like.js";
 // Generado desde research-worker.ts (paso GAP_DISCOVER). Lógica sin cambios; ctx trae el estado del handler.
 import { discoverGroundedSources, mergeSources, addUsage } from "../research-intelligence-runtime.js";
 import type { StepCtx, StepResult } from "./context.js";
@@ -53,7 +54,8 @@ export async function runGapDiscoverStep(ctx: StepCtx): Promise<StepResult> {
           }
         ))};
 
-      }catch(error:any){
+      }catch(error_: unknown){
+        const error = error_ as ErrorLike;
 
         const warnings=[
           ...(checkpoint.warnings||[]),

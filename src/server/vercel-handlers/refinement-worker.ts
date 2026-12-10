@@ -1,3 +1,4 @@
+import type { ErrorLike } from "../../lib/error-like.js";
 import crypto from "node:crypto";
 import { createClient } from "@supabase/supabase-js";
 import { manuscriptDeterministicMetrics } from "../../lib/refinery/metrics.js";
@@ -152,7 +153,7 @@ async function fail(
   workerId: string,
   error: unknown,
 ) {
-  const message = String((error as any)?.message || error).slice(0, 6000);
+  const message = String((error as Record<string, unknown>)?.message || error).slice(0, 6000);
   const { data, error: rpcError } = await supabase.rpc("refinery_fail_refinement_job", {
     p_job_id: job.id,
     p_worker_id: workerId,
@@ -648,11 +649,12 @@ export default async function handler(req: any, res: any) {
       return res.status(500).json({
         ok: false,
         job_id: job.id,
-        error: String((error as any)?.message || error),
+        error: String((error as Record<string, unknown>)?.message || error),
         retry,
       });
     }
-  } catch (error: any) {
+  } catch (error_: unknown) {
+    const error = error_ as ErrorLike;
     return res.status(Number(error?.statusCode || 500) || 500).json({
       ok: false,
       error: String(error?.message || error),

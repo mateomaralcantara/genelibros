@@ -186,7 +186,7 @@ const PricingAdmin: React.FC = () => {
                   {Object.entries(quote[group] as Record<string, number>).map(([k, v]) => (
                     <label key={k} className="text-[11px] text-slate-500">
                       {k}
-                      <input className={input} type="number" step="0.01" value={v} onChange={(e) => setQuote({ ...quote, [group]: { ...(quote[group] as any), [k]: Number(e.target.value) } })} />
+                      <input className={input} type="number" step="0.01" value={v} onChange={(e) => setQuote({ ...quote, [group]: { ...(quote[group] as Record<string, unknown>), [k]: Number(e.target.value) } })} />
                     </label>
                   ))}
                 </div>

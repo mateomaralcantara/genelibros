@@ -1,3 +1,4 @@
+import type { ErrorLike } from "../../lib/error-like.js";
 // Generado desde research-worker.ts (paso GAP_EXTRACT). Lógica sin cambios; ctx trae el estado del handler.
 import { extractSource } from "../research-intelligence-runtime.js";
 import type { StepCtx, StepResult } from "./context.js";
@@ -37,7 +38,8 @@ export async function runGapExtractStep(ctx: StepCtx): Promise<StepResult> {
             updatedGap[index]
           );
 
-      }catch(error:any){
+      }catch(error_: unknown){
+        const error = error_ as ErrorLike;
 
         updatedGap[index]={
           ...updatedGap[index],
@@ -54,7 +56,7 @@ export async function runGapExtractStep(ctx: StepCtx): Promise<StepResult> {
       const allSources=
         (checkpoint.rankedSources||[])
           .map(
-            (source:any)=>
+            (source:Record<string, unknown>)=>
               source.id===updatedSource.id
                 ? updatedSource
                 : source

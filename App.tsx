@@ -323,16 +323,16 @@ const App: React.FC = () => {
         id: dbProject.id,
         title: dbProject.title,
         state: normalizeProjectState(seedState as AnyRecord),
-        master_document: { title: dbProject.title, text: "", chunks: [] } as any,
+        master_document: { title: dbProject.title, text: "", chunks: [] } as unknown,
         dashboard: null,
-        generation_progress: {} as any,
+        generation_progress: {} as unknown,
       } as any;
 
       let updated = processEngineResult(result as any, baseStub);
 
       if (outsiderDemo) {
         const demoOutline = buildOutsiderDemoOutline(
-          ensureArray<any>((updated.state as any)?.outline_12, []),
+          ensureArray<unknown>((updated.state as { outline_12?: unknown })?.outline_12, []),
           defaultChapterWords
         );
         const demoState = normalizeProjectState({
@@ -355,7 +355,7 @@ const App: React.FC = () => {
             menu_items: [
               { id: "proposal", label: "Propuesta editorial" },
               { id: "intro", label: "Introducción" },
-              ...demoOutline.map((item: any) => ({
+              ...demoOutline.map((item: Record<string, unknown>) => ({
                 id: `chap-${item.chapter_number}`,
                 label: `Capítulo ${item.chapter_number}: ${item.chapter_title}`,
               })),
@@ -377,7 +377,7 @@ const App: React.FC = () => {
       await upsertOneSectionFromState(updated, "proposal");
       await upsertOneSectionFromState(updated, "intro");
 
-      const chs = ensureArray<any>((updated.state as any).chapters, []);
+      const chs = ensureArray<any>((updated.state as { chapters?: unknown }).chapters, []);
       for (const c of chs) {
         const n = Number(c?.chapter_number ?? 0) || 0;
         if (n) await upsertOneSectionFromState(updated, "chapter", n);
@@ -388,7 +388,7 @@ const App: React.FC = () => {
         ...updated,
         master_document: { ...(updated as any).master_document, text: masterText, chunks: [{ index: 1, total: 1, text: masterText }] },
       } as Project;
-      (updatedWithMaster as any).generation_progress = recomputeGenerationProgress(updatedWithMaster);
+      (updatedWithMaster as { generation_progress?: unknown }).generation_progress = recomputeGenerationProgress(updatedWithMaster);
 
       projectsRef.current = [
         updatedWithMaster,
@@ -460,9 +460,9 @@ const App: React.FC = () => {
     requestSeqRef.current[proj.id] = seq;
 
     try {
-      const st: any = proj.state as any;
+      const st: any = proj.state as unknown;
       const outline = ensureArray<any>(st?.outline_12, []);
-      const o = outline.find((x: any) => Number(x?.chapter_number ?? 0) === Number(chapterNum ?? 0));
+      const o = outline.find((x: Record<string, unknown>) => Number(x?.chapter_number ?? 0) === Number(chapterNum ?? 0));
 
 
 const PROPOSAL_TARGET_WORDS = 2800; // >=2000 real
@@ -580,7 +580,7 @@ const targetWords =
 
     const getChapterNumbers = (project: Project): number[] => {
       const numbers = new Set<number>();
-      const state: any = (project as any)?.state ?? {};
+      const state: any = (project as { state?: unknown })?.state ?? {};
 
       for (const item of ensureArray<any>(state?.outline_12, [])) {
         const n = Number(item?.chapter_number ?? 0) || 0;
@@ -592,7 +592,7 @@ const targetWords =
         if (n > 0) numbers.add(n);
       }
 
-      const progress = (((project as any)?.generation_progress ?? state?.generation_progress ?? {}) as AnyRecord) || {};
+      const progress = (((project as { generation_progress?: unknown })?.generation_progress ?? state?.generation_progress ?? {}) as AnyRecord) || {};
       for (const key of Object.keys(progress)) {
         const match = /^chap-(\d+)$/.exec(key);
         const n = Number(match?.[1] ?? 0) || 0;
@@ -601,7 +601,7 @@ const targetWords =
 
       const chapterCountHint = Number(
         state?.continuity_pack?.chapter_count ??
-        (project as any)?.continuity_pack?.chapter_count ??
+        (project as { continuity_pack?: { chapter_count?: unknown } })?.continuity_pack?.chapter_count ??
         0
       ) || 0;
 
@@ -611,14 +611,14 @@ const targetWords =
     };
 
     const isChapterCompleted = (project: Project, chapterNumber: number): boolean => {
-      const state: any = (project as any)?.state ?? {};
+      const state: Record<string, unknown> = (project as any)?.state ?? {};
       const key = `chap-${chapterNumber}`;
-      const progress = (((project as any)?.generation_progress ?? state?.generation_progress ?? {}) as AnyRecord) || {};
+      const progress = (((project as { generation_progress?: unknown })?.generation_progress ?? state?.generation_progress ?? {}) as AnyRecord) || {};
 
       if (String(progress?.[key] ?? "").toLowerCase() === "completed") return true;
 
       const chapter = ensureArray<any>(state?.chapters, []).find(
-        (item: any) => Number(item?.chapter_number ?? 0) === chapterNumber
+        (item: Record<string, unknown>) => Number(item?.chapter_number ?? 0) === chapterNumber
       );
 
       return (
@@ -654,7 +654,7 @@ const targetWords =
 
       console.log("[GENELIBROS 10/10] FULL BOOK QUEUE START", { projectId: current.id });
 
-      if (ensureString((current.state as any)?.proposal?.status, "PENDING") !== "COMPLETED") {
+      if (ensureString((current.state as { proposal?: { status?: unknown } })?.proposal?.status, "PENDING") !== "COMPLETED") {
         const ok = await runWithRetry("GENERATE_PROPOSAL", undefined, "propuesta");
         if (!ok) {
           setError("No se pudo completar la propuesta editorial. Pulsa Autogenerar todo para reanudar.");
@@ -665,7 +665,7 @@ const targetWords =
       current = getFresh();
       if (!current) return;
 
-      if (ensureString((current.state as any)?.introduction?.status, "PENDING") !== "COMPLETED") {
+      if (ensureString((current.state as { introduction?: { status?: unknown } })?.introduction?.status, "PENDING") !== "COMPLETED") {
         const ok = await runWithRetry("GENERATE_INTRODUCTION", undefined, "introducción");
         if (!ok) {
           setError("No se pudo completar la introducción. Pulsa Autogenerar todo para reanudar.");
@@ -696,9 +696,9 @@ const targetWords =
         (chapterNumber) => !isChapterCompleted(current as Project, chapterNumber)
       );
       const proposalReady =
-        ensureString((current.state as any)?.proposal?.status, "PENDING") === "COMPLETED";
+        ensureString((current.state as { proposal?: { status?: unknown } })?.proposal?.status, "PENDING") === "COMPLETED";
       const introReady =
-        ensureString((current.state as any)?.introduction?.status, "PENDING") === "COMPLETED";
+        ensureString((current.state as { introduction?: { status?: unknown } })?.introduction?.status, "PENDING") === "COMPLETED";
 
       if (!proposalReady || !introReady || missing.length > 0 || failed.size > 0) {
         const unresolved = Array.from(new Set([...missing, ...failed])).sort((a, b) => a - b);
@@ -742,7 +742,7 @@ const targetWords =
     setError(null);
 
     try {
-      const st: any = proj.state ?? {};
+      const st: unknown = proj.state ?? {};
       const draft = JSON.parse(JSON.stringify(st));
 
       if (payload.kind === "proposal") {
@@ -752,7 +752,7 @@ const targetWords =
       } else if (payload.kind === "chapter") {
         const n = Number(payload.chapterNumber ?? 0) || 0;
         const chs = ensureArray<any>(draft.chapters, []);
-        const idx = chs.findIndex((c: any) => Number(c?.chapter_number ?? 0) === n);
+        const idx = chs.findIndex((c: Record<string, unknown>) => Number(c?.chapter_number ?? 0) === n);
         const base = idx >= 0 ? chs[idx] : { chapter_number: n };
         const updated = {
           ...base,
@@ -775,7 +775,7 @@ const targetWords =
         master_document: { ...(proj as any).master_document, text: masterLocal, chunks: [{ index: 1, total: 1, text: masterLocal }] },
       } as any;
 
-      (next as any).generation_progress = recomputeGenerationProgress(next);
+      (next as { generation_progress?: unknown }).generation_progress = recomputeGenerationProgress(next);
       projectsRef.current = projectsRef.current.map((p) => (p.id === proj.id ? next : p));
       updateProjectById(proj.id, () => next);
 

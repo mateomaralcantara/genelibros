@@ -1,3 +1,4 @@
+import type { ErrorLike } from "../src/lib/error-like.js";
 import { requireUserOrWorker } from "../src/server/request-auth.js";
 import { safeFetchText } from "../src/server/safe-fetch.js";
 import { applyRetryAfter } from "../src/server/rate-limit.js";
@@ -110,11 +111,11 @@ async function searchExternalProvider(query: string, maxResults: number): Promis
     [];
 
   return raw
-    .map((item: any) => ({
+    .map((item: Record<string, unknown>) => ({
       title: String(item?.title || item?.name || item?.url || "").trim(),
       url: String(item?.url || item?.link || "").trim(),
     }))
-    .filter((item: any) => item.url)
+    .filter((item: Record<string, unknown>) => item.url)
     .slice(0, maxResults);
 }
 
@@ -149,7 +150,7 @@ function extractFactsFromSources(sources: ResearchSource[]): ResearchFact[] {
   return facts.slice(0, 80);
 }
 
-export default async function handler(req: any, res: any) {
+export default async function handler(req: Record<string, unknown>, res: any) {
   if (req.method !== "POST") {
     return res.status(405).json({
       ok: false,
@@ -160,7 +161,8 @@ export default async function handler(req: any, res: any) {
   try {
     const principal = await requireUserOrWorker(req);
     await guardPaidRequest(principal, "research");
-  } catch (error: any) {
+  } catch (error_: unknown) {
+    const error = error_ as ErrorLike;
     const status = typeof error?.statusCode === "number" ? error.statusCode : 401;
     applyRetryAfter(res, error);
     const message =
@@ -203,7 +205,8 @@ export default async function handler(req: any, res: any) {
     for (const url of allUrls) {
       try {
         sources.push(await extractHtml(url));
-      } catch (error: any) {
+      } catch (error_: unknown) {
+        const error = error_ as ErrorLike;
         sources.push({
           title: String(url),
           url: String(url),

@@ -1,3 +1,4 @@
+import type { ErrorLike } from "../src/lib/error-like.js";
 import React, { useEffect, useState } from "react";
 import type { Project } from "../types";
 import { getAuthMonitorSnapshot, getLocalAuthState, type AuthMonitorSnapshot } from "../src/lib/auth-monitor/client";
@@ -27,7 +28,8 @@ const AuthConnectionMonitor: React.FC<Props> = ({ project }) => {
       setLocal(localState);
       if (!localState.session?.access_token) { setRemote(null); return; }
       setRemote(await getAuthMonitorSnapshot(project.id));
-    } catch (e:any) {
+    } catch (e_: unknown) {
+      const e = e_ as ErrorLike;
       setRemote(null); setError(String(e?.message || e));
     } finally { setBusy(false); }
   };

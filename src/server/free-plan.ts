@@ -46,7 +46,7 @@ export async function assertFreePlanAllows(userId: string, action: string): Prom
     db.from("free_plan_usage").select("words_used").eq("user_id", userId).maybeSingle(),
   ]);
   if (!plan || plan.active === false) throw httpError(UPGRADE_MESSAGE, 402, "FREE_PLAN_UPGRADE");
-  const maxWords = Number((plan.limits as any)?.max_words) || FREE_PLAN_DEFAULT_MAX_WORDS;
+  const maxWords = Number((plan.limits as Record<string, unknown>)?.max_words) || FREE_PLAN_DEFAULT_MAX_WORDS;
   const used = Number(usage?.words_used) || 0;
   if (used >= maxWords) {
     throw httpError(

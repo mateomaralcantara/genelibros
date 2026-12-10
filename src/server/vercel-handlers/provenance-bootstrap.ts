@@ -1,3 +1,4 @@
+import type { ErrorLike } from "../../lib/error-like.js";
 import crypto from "node:crypto";
 import { createClient } from "@supabase/supabase-js";
 
@@ -66,7 +67,7 @@ function clients() {
   };
 }
 
-async function ctx(req:any) {
+async function ctx(req:unknown) {
   const {auth,db}=clients();
   const token=tokenOf(req);
   if(!token) throw Object.assign(new Error("Unauthorized"),{status:401});
@@ -85,19 +86,19 @@ async function projectOf(db:any,userId:string,projectId:string) {
   return data;
 }
 
-async function chapterRows(db:any,project:any) {
+async function chapterRows(db:any,project:Record<string, unknown>) {
   const {data,error}=await db.from("sections")
     .select("id,type,chapter_number,title,content,status")
     .eq("project_id",project.id).eq("type","CHAPTER")
     .order("chapter_number",{ascending:true});
   if(error) throw error;
   const real=(Array.isArray(data)?data:[])
-    .filter((r:any)=>Number(r?.chapter_number || 0)>0)
-    .filter((r:any)=>words(r?.content)>0);
+    .filter((r:Record<string, unknown>)=>Number(r?.chapter_number || 0)>0)
+    .filter((r:Record<string, unknown>)=>words(r?.content)>0);
   if(real.length) return real;
 
   const outline=Array.isArray(project?.outline_12)?project.outline_12:[];
-  return outline.map((r:any,i:number)=>({
+  return outline.map((r:Record<string, unknown>,i:number)=>({
     id:`outline-${i+1}`,
     type:"CHAPTER",
     chapter_number:Number(r?.chapter_number || i+1),
@@ -179,7 +180,7 @@ function integrityMeta(job:any) {
   };
 }
 
-function researchState(job:any):ResearchIntegrityState {
+function researchState(job:Record<string, unknown>):ResearchIntegrityState {
   if(!job) return "NEEDS_RESEARCH";
 
   const status=String(job?.status || "").toUpperCase();
@@ -205,7 +206,7 @@ function researchState(job:any):ResearchIntegrityState {
   return "NEEDS_RESEARCH";
 }
 
-function bestJob(jobs:any[],n:number) {
+function bestJob(jobs:Record<string, unknown>[],n:number) {
   const m=jobs.filter(j=>Number(j?.chapter_number || 0)===n);
 
   return m.find(j=>researchState(j)==="RESEARCH_READY")
@@ -234,14 +235,14 @@ function progressForStep(step:string) {
   };
   return Number(map[String(step || "").toUpperCase()] ?? 50);
 }
-async function buildPlan(db:any,userId:string,projectId:string) {
+async function buildPlan(db:unknown,userId:string,projectId:string) {
   const project=await projectOf(db,userId,projectId);
   const [chapters,jobs]=await Promise.all([
     chapterRows(db,project),
     researchRows(db,userId,projectId),
   ]);
 
-  const planned=chapters.map((chapter:any)=>{
+  const planned=chapters.map((chapter:Record<string, unknown>)=>{
     const n=Number(chapter?.chapter_number || 0);
     const content=String(chapter?.content || "");
     const job=bestJob(jobs,n);
@@ -275,17 +276,17 @@ async function buildPlan(db:any,userId:string,projectId:string) {
     project_id:projectId,
     book_title:String(project?.title || "Libro sin título"),
     total_chapters:planned.length,
-    total_words:planned.reduce((s:number,c:any)=>s+Number(c.words || 0),0),
-    research_ready:planned.filter((x:any)=>x.research_status==="RESEARCH_READY").length,
-    research_active:planned.filter((x:any)=>x.research_status==="RESEARCH_ACTIVE").length,
-    research_budget_stopped:planned.filter((x:any)=>x.research_status==="BUDGET_STOPPED").length,
-    research_pending:planned.filter((x:any)=>x.research_status==="NEEDS_RESEARCH").length,
+    total_words:planned.reduce((s:number,c:Record<string, unknown>)=>s+Number(c.words || 0),0),
+    research_ready:planned.filter((x:Record<string, unknown>)=>x.research_status==="RESEARCH_READY").length,
+    research_active:planned.filter((x:Record<string, unknown>)=>x.research_status==="RESEARCH_ACTIVE").length,
+    research_budget_stopped:planned.filter((x:Record<string, unknown>)=>x.research_status==="BUDGET_STOPPED").length,
+    research_pending:planned.filter((x:Record<string, unknown>)=>x.research_status==="NEEDS_RESEARCH").length,
     chapters:planned,
     created_at:new Date().toISOString(),
   };
 }
 
-async function persist(db:any,userId:string,projectId:string,step:string,result:any) {
+async function persist(db:any,userId:string,projectId:string,step:string,result:unknown) {
   const {data,error}=await db.from("pbi_jobs").insert({
     user_id:userId,
     project_id:projectId,
@@ -310,7 +311,7 @@ async function latest(db:any,userId:string,projectId:string) {
   };
 }
 
-function objective(chapter:any,bookTitle:string) {
+function objective(chapter:Record<string, unknown>,bookTitle:string) {
   const hints=Array.isArray(chapter?.factual_hints)?chapter.factual_hints.slice(0,12):[];
   const hintText=hints.length
     ?` Prioridades factuales detectadas sin LLM: ${hints.join(" | ")}`
@@ -329,12 +330,12 @@ async function authorizeAndQueue(
   db:any,
   userId:string,
   projectId:string,
-  rawGuard:any,
+  rawGuard:Record<string, unknown>,
 ) {
   const plan=await buildPlan(db,userId,projectId);
   const allPending=plan.chapters
-    .filter((c:any)=>c.research_status==="NEEDS_RESEARCH")
-    .sort((a:any,b:any)=>Number(a.chapter_number)-Number(b.chapter_number));
+    .filter((c:Record<string, unknown>)=>c.research_status==="NEEDS_RESEARCH")
+    .sort((a:Record<string, unknown>,b:Record<string, unknown>)=>Number(a.chapter_number)-Number(b.chapter_number));
 
   const batchRaw=rawGuard?.batch_size;
   const batchSize=batchRaw==="ALL"
@@ -367,7 +368,7 @@ async function authorizeAndQueue(
     return {plan,authorization,jobs:[]};
   }
 
-  const created:any[]=[];
+  const created:unknown[]=[];
 
   for(const chapter of selected) {
     const idempotency_key=crypto.createHash("sha256").update(
@@ -428,7 +429,7 @@ async function authorizeAndQueue(
     explicit_user_approval:true,
     depth:"SUPREME",
     queued:created.length,
-    selected_chapters:selected.map((c:any)=>Number(c.chapter_number)),
+    selected_chapters:selected.map((c:Record<string, unknown>)=>Number(c.chapter_number)),
     hard_guard:{
       batch_size:batchSize,
       max_sources_per_chapter:maxSources,
@@ -439,7 +440,7 @@ async function authorizeAndQueue(
       total_call_ceiling:selected.length*maxCalls,
       total_query_ceiling:selected.length*maxQueries,
     },
-    chapters:created.map((j:any)=>({
+    chapters:created.map((j:Record<string, unknown>)=>({
       job_id:j.id,
       chapter_number:j.chapter_number,
       status:j.status,
@@ -461,12 +462,12 @@ async function resumeBudgetStopped(
   userId:string,
   projectId:string,
   chapterNumber:number,
-  rawGuard:any,
+  rawGuard:Record<string, unknown>,
 ) {
   await projectOf(db,userId,projectId);
 
   const jobs=await researchRows(db,userId,projectId);
-  const source=jobs.find((j:any)=>
+  const source=jobs.find((j:Record<string, unknown>)=>
     Number(j?.chapter_number || 0)===Number(chapterNumber) &&
     researchState(j)==="BUDGET_STOPPED"
   );
@@ -682,7 +683,8 @@ if(action==="authorize_and_queue") {
     }
 
     return res.status(400).json({ok:false,error:"Acción Legacy Bootstrap no soportada."});
-  } catch(error:any) {
+  } catch(error_: unknown) {
+    const error = error_ as ErrorLike;
     return res.status(Number(error?.status || 500)).json({
       ok:false,
       error:String(error?.message || error),

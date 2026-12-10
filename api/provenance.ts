@@ -4,7 +4,7 @@
 // desde vercel.json, así las URLs que usa el frontend no cambian.
 export const maxDuration = 300;
 
-const ROUTES: Record<string, () => Promise<{ default: (req: any, res: any) => unknown }>> = {
+const ROUTES: Record<string, () => Promise<{ default: (req: unknown, res: unknown) => unknown }>> = {
   bootstrap: () => import("../src/server/vercel-handlers/provenance-bootstrap.js"),
   gate: () => import("../src/server/vercel-handlers/provenance-gate.js"),
   jobs: () => import("../src/server/vercel-handlers/provenance-jobs.js"),

@@ -90,7 +90,7 @@ export function scoreEliteTitle(title: string, subtitle = ""): EliteQualityResul
   };
 }
 
-export function scoreEliteOutline(outline: any[]): EliteQualityResult {
+export function scoreEliteOutline(outline: Record<string, unknown>[]): EliteQualityResult {
   let score = 10;
   const issues: string[] = [];
   const strengths: string[] = [];

@@ -14,7 +14,7 @@ interface SidebarProps {
 }
 
 function getMasterTextForCount(p: Project): string {
-  const md: any = (p as any)?.master_document ?? {};
+  const md: Record<string, unknown> = (p as any)?.master_document ?? {};
   const direct = typeof md?.text === 'string' ? md.text.trim() : '';
   if (direct) return direct;
 
@@ -24,12 +24,12 @@ function getMasterTextForCount(p: Project): string {
   return chunks
     .slice()
     .sort((a: any, b: any) => (a?.index ?? 0) - (b?.index ?? 0))
-    .map((c: any) => (typeof c?.text === 'string' ? c.text : ''))
+    .map((c: Record<string, unknown>) => (typeof c?.text === 'string' ? c.text : ''))
     .join('')
     .trim();
 }
 
-function normalizeProgressKeyFromMenuItem(item: any): string {
+function normalizeProgressKeyFromMenuItem(item: Record<string, unknown>): string {
   const rawId = String(item?.id ?? '').trim();
   const id = rawId.toLowerCase();
   const label = String(item?.label ?? '').toLowerCase();
@@ -54,11 +54,11 @@ function normalizeProgressKeyFromMenuItem(item: any): string {
 }
 
 function buildFallbackMenuItemsFromState(project: Project): Array<{ id: string; label: string }> {
-  const st: any = (project as any)?.state ?? {};
+  const st: Record<string, unknown> = (project as any)?.state ?? {};
   const outline = Array.isArray(st?.outline_12) ? st.outline_12 : [];
   const chapters = Array.isArray(st?.chapters) ? st.chapters : [];
 
-  const chaptersItems = (outline.length ? outline : chapters).map((o: any, idx: number) => {
+  const chaptersItems = (outline.length ? outline : chapters).map((o: Record<string, unknown>, idx: number) => {
     const n = Number(o?.chapter_number ?? (idx + 1)) || (idx + 1);
     const title = String(o?.chapter_title ?? o?.title ?? `Capítulo ${n}`).trim();
     const cleanTitle = /^(?:cap[ií]tulo|chapter|parte)\s*\d+\s*$/i.test(title) ? `Capítulo ${n}` : title;
@@ -102,7 +102,7 @@ const TableOfContents: React.FC<SidebarProps> = ({
   const activeMenuItems = useMemo(() => {
     if (!activeProject) return [];
 
-    const dash: any = (activeProject as any)?.dashboard ?? null;
+    const dash: Record<string, unknown> = (activeProject as any)?.dashboard ?? null;
     const dashItems = Array.isArray(dash?.menu_items) ? dash.menu_items : [];
 
     // Fix: si no hay menu_items, construimos el menú desde el state (outline_12)
@@ -186,9 +186,9 @@ const TableOfContents: React.FC<SidebarProps> = ({
             </h3>
 
             <div className="space-y-0.5">
-              {activeMenuItems.map((item: any, idx: number) => {
+              {activeMenuItems.map((item: Record<string, unknown>, idx: number) => {
                 const key = normalizeProgressKeyFromMenuItem(item) || `item-${idx}`;
-                const status = (((activeProject as any).generation_progress?.[key] ?? 'pending') as
+                const status = (((activeProject as { generation_progress?: unknown }).generation_progress?.[key] ?? 'pending') as
                   | 'pending'
                   | 'generating'
                   | 'completed'

@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 
 export default function AccessGate(props: {
   email: string;
-  request: any | null;
+  request: Record<string, unknown> | null;
   onSubmit: (payload: { name: string; phone: string; transfer_reference: string; message: string }) => Promise<void>;
 }) {
   const [name, setName] = useState('');

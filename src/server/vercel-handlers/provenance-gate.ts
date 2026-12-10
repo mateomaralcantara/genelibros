@@ -1,3 +1,4 @@
+import type { ErrorLike } from "../../lib/error-like.js";
 import { createClient } from "@supabase/supabase-js";
 
 const url =
@@ -71,7 +72,8 @@ export default async function handler(req: any, res: any) {
             : "Provenance Gate no aprobado",
       audit,
     });
-  } catch (error: any) {
+  } catch (error_: unknown) {
+    const error = error_ as ErrorLike;
     return res.status(500).json({ ok: false, error: String(error?.message || error) });
   }
 }

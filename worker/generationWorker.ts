@@ -1,3 +1,4 @@
+import type { ErrorLike } from "../src/lib/error-like.js";
 import "dotenv/config";
 import { createClient } from "@supabase/supabase-js";
 import { GoogleGenAI } from "@google/genai";
@@ -47,12 +48,13 @@ async function callGeminiPlain(prompt: string, model: string, maxOutputTokens: n
       const resp = await ai.models.generateContent({
         model: m,
         contents: [{ role: "user", parts: [{ text: prompt }] }],
-        config: { maxOutputTokens, temperature } as any,
+        config: { maxOutputTokens, temperature } as unknown,
       });
       const text = clean((resp as any)?.text || "");
       if (countWords(text) > 30) return text;
       throw new Error(`Respuesta muy corta de ${m}`);
-    } catch (e: any) {
+    } catch (e_: unknown) {
+      const e = e_ as ErrorLike;
       lastErr = e;
       const msg = String(e?.message || e || "");
       if (/429|503|quota|rate|UNAVAILABLE|RESOURCE_EXHAUSTED/i.test(msg)) {
@@ -87,11 +89,11 @@ async function fetchContext(projectId: string, chapterNumber: number) {
   if (sErr) throw sErr;
 
   const outline = Array.isArray(project?.outline_12) ? project.outline_12 : [];
-  const chapterOutline = outline.find((o: any) => Number(o?.chapter_number || 0) === chapterNumber) || {};
+  const chapterOutline = outline.find((o: Record<string, unknown>) => Number(o?.chapter_number || 0) === chapterNumber) || {};
   const previousChapters = (sections || [])
-    .filter((s: any) => s.type === "CHAPTER" && Number(s.chapter_number || 0) < chapterNumber)
+    .filter((s: Record<string, unknown>) => s.type === "CHAPTER" && Number(s.chapter_number || 0) < chapterNumber)
     .slice(-2)
-    .map((s: any) => `Capítulo ${s.chapter_number}: ${s.title}\n${String(s.content || "").slice(-2200)}`)
+    .map((s: Record<string, unknown>) => `Capítulo ${s.chapter_number}: ${s.title}\n${String(s.content || "").slice(-2200)}`)
     .join("\n\n");
 
   return { project, chapterOutline, previousChapters };
@@ -173,7 +175,8 @@ async function processJob(job: GenerationJob) {
   try {
     if (job.job_type !== "GENERATE_CHAPTER") throw new Error(`job_type no implementado: ${job.job_type}`);
     await processChapterJob(job);
-  } catch (e: any) {
+  } catch (e_: unknown) {
+    const e = e_ as ErrorLike;
     await updateJob(job.id, { status: "ERROR", current_step: "Error", error_message: String(e?.message || e).slice(0, 4000), finished_at: new Date().toISOString(), retry_count: (job.retry_count || 0) + 1 });
   }
 }

@@ -22,7 +22,7 @@ export function useUserSettings({ enabled, userId, setError }: UseUserSettingsOp
     (async () => {
       try {
         const s = await getUserSettings();
-        const v = Number((s as any)?.default_chapter_words ?? 3000) || 3000;
+        const v = Number((s as Record<string, unknown>)?.default_chapter_words ?? 3000) || 3000;
         setDefaultChapterWords(Math.max(500, Math.min(20000, v)));
       } catch {
         setDefaultChapterWords(3000);

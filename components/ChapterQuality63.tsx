@@ -1,3 +1,4 @@
+import type { ErrorLike } from "../src/lib/error-like.js";
 import React, {
   useCallback,
   useEffect,
@@ -104,7 +105,8 @@ async function qualityFetch(
       }
     );
 
-  } catch (err: any) {
+  } catch (err_: unknown) {
+    const err = err_ as ErrorLike;
 
     if (
       err?.name === "AbortError"
@@ -256,7 +258,8 @@ export default function ChapterQuality63(
           setRow(current);
           setError("");
 
-        } catch (err: any) {
+        } catch (err_: unknown) {
+          const err = err_ as ErrorLike;
           setError(
             String(
               err?.message ||
@@ -384,7 +387,8 @@ export default function ChapterQuality63(
 
       await load(true);
 
-    } catch (err: any) {
+    } catch (err_: unknown) {
+      const err = err_ as ErrorLike;
       setError(
         String(
           err?.message ||

@@ -117,7 +117,7 @@ check("11D.5.1 FINAL_BLOCKER_FOLLOWUP stage",worker.includes('["FINAL_BLOCKER_FO
 check("11D.5.1 máximo 4 follow-up queries",worker.includes("MAX_FINAL_BLOCKER_FOLLOWUP_QUERIES = 4"));
 check("11D.5.1 follow-up una sola vez",worker.includes("criticalResolverFollowupCompleted")&&worker.includes("criticalResolverFollowupActive"));
 check("11D.5.1 dedupe queries previas",worker.includes("usedFollowupQueries")&&worker.includes("rememberFollowupQuery"));
-check("11D.5.1 CRITICAL tiene prioridad",worker.includes("const rank:any={")&&worker.includes("CRITICAL:2")&&worker.includes("HIGH:1"));
+check("11D.5.1 CRITICAL tiene prioridad",/const rank:\w+(<[^>]*>)?=\{/.test(worker)&&worker.includes("CRITICAL:2")&&worker.includes("HIGH:1"));
 check("11D.5.1 finaliza sin segundo loop",worker.includes("FINAL_BLOCKER_FOLLOWUP_COMPLETE"));
 
 check("Worker secret server-side",worker.includes("RESEARCH_WORKER_SECRET"));

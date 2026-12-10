@@ -1,3 +1,4 @@
+import type { ErrorLike } from "../src/lib/error-like.js";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import type { Project } from "../types";
 import { assertProvenanceGate } from "../src/lib/provenance-bibliography/client";
@@ -110,7 +111,8 @@ const AutonomousPublishingOS: React.FC<Props> = ({
     try {
       await fn();
       await refresh();
-    } catch (e: any) {
+    } catch (e_: unknown) {
+      const e = e_ as ErrorLike;
       setError(String(e?.message || e));
     } finally {
       setBusy(false);

@@ -1,3 +1,4 @@
+import type { ErrorLike } from "../../lib/error-like.js";
 import { createClient } from "@supabase/supabase-js";
 import { CostLedger } from "../../lib/harness/ledger.js";
 import { EventLog } from "../../lib/harness/events.js";
@@ -40,7 +41,7 @@ const MAX_FINAL_BLOCKER_FOLLOWUP_QUERIES = 4;
     const researchMaxCalls = Math.max(1, Number(researchBudgetGuard.maxCalls || process.env.RESEARCH_MAX_LLM_CALLS || 18));
     const researchFirstPassOnly = researchCreditGuardEnabled && researchBudgetGuard.firstPassOnly !== false;
     const researchLlmSteps = new Set(["STRATEGY","QUERIES","DISCOVER","EVIDENCE","GAP_DISCOVER","GAP_EVIDENCE","CLAIMS","CONTRADICTIONS","VERIFY","GAPS","DOSSIER","CRITICAL_RESOLVE"]);
-    const release=async(nextCheckpoint:any,progress:number,result:any={})=>{const {error}=await admin!.rpc("research_release_job",{p_job_id:job.id,p_worker_id:workerId,p_checkpoint:nextCheckpoint,p_progress:progress,p_result:result});if(error)throw error;return json(res,200,{ok:true,job_id:job.id,status:"QUEUED",progress,step:checkpoint.step,next_step:nextCheckpoint.step,result});};
+    const release=async(nextCheckpoint:Record<string, unknown>,progress:number,result:unknown={})=>{const {error}=await admin!.rpc("research_release_job",{p_job_id:job.id,p_worker_id:workerId,p_checkpoint:nextCheckpoint,p_progress:progress,p_result:result});if(error)throw error;return json(res,200,{ok:true,job_id:job.id,status:"QUEUED",progress,step:checkpoint.step,next_step:nextCheckpoint.step,result});};
     const heartbeat=async()=>{const {error}=await admin!.rpc("research_heartbeat_job",{p_job_id:job.id,p_worker_id:workerId,p_lease_seconds:240});if(error)throw error;};
     // HARNESS: eventos auditables, ledger de costos y presupuesto en dinero (RESEARCH_MAX_USD o checkpoint.budgetGuard.maxUsd).
     const harnessEvents = new EventLog();
@@ -95,6 +96,7 @@ const MAX_FINAL_BLOCKER_FOLLOWUP_QUERIES = 4;
 
     if(checkpoint.step==="COMPLETED")return json(res,200,{ok:true,job_id:job.id,status:"COMPLETED",progress:100,result:job.result});
     throw new Error(`Research step desconocido: ${checkpoint.step}`);
-  }catch(error:any){if(admin&&job?.id){try{await admin.rpc("research_fail_job",{p_job_id:job.id,p_worker_id:workerId,p_error:error?.message||"Research worker error."});}catch{}}
+  }catch(error_: unknown){
+    const error = error_ as ErrorLike;if(admin&&job?.id){try{await admin.rpc("research_fail_job",{p_job_id:job.id,p_worker_id:workerId,p_error:error?.message||"Research worker error."});}catch{}}
     return json(res,500,{ok:false,job_id:job?.id||null,status:job?"RETRYING":"ERROR",error:error?.message||"Research worker error."});}
 }

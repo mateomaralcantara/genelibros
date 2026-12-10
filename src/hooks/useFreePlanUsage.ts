@@ -20,7 +20,7 @@ export function useFreePlanUsage(enabled: boolean): FreePlanUsage {
       supabase.from("pricing_catalog").select("limits").eq("code", "FREE_PLAN").maybeSingle(),
       supabase.from("free_plan_usage").select("words_used").eq("user_id", u.user.id).maybeSingle(),
     ]);
-    setMax(Number((plan?.limits as any)?.max_words) || FREE_PLAN_FALLBACK_MAX_WORDS);
+    setMax(Number((plan?.limits as Record<string, unknown>)?.max_words) || FREE_PLAN_FALLBACK_MAX_WORDS);
     setUsed(Number(usage?.words_used) || 0);
     setLoaded(true);
   }, [enabled]);
@@ -34,6 +34,6 @@ export function useFreePlanUsage(enabled: boolean): FreePlanUsage {
 
 /** Errores del servidor que piden pasar a un plan de pago. */
 export function isUpgradeError(error: unknown): boolean {
-  const code = (error as any)?.code;
+  const code = (error as Record<string, unknown>)?.code;
   return code === "FREE_PLAN_UPGRADE" || code === "FREE_PLAN_LIMIT" || code === "ACCESS_NOT_APPROVED";
 }

@@ -74,7 +74,7 @@ export async function guardPaidRequest(principal: RequestPrincipal, bucket: Quot
 }
 
 /** Respuesta JSON uniforme para errores de la guardia; devuelve true si respondió. */
-export function respondGuardError(res: any, error: any): boolean {
+export function respondGuardError(res: any, error: Record<string, unknown>): boolean {
   const status = Number(error?.statusCode);
   if (![403, 429, 503].includes(status)) return false;
   if (status === 429 && error?.retryAfterSeconds) {

@@ -340,7 +340,7 @@ const GenerationDashboard = function GenerationDashboard({
   const bookTopic = useMemo(() => {
     return (
       String(state?.book_topic || "").trim() ||
-      String((project as any)?.topic || "").trim() ||
+      String((project as { topic?: unknown })?.topic || "").trim() ||
       String(dashboard?.one_liner || "").trim() ||
       ""
     );
@@ -353,17 +353,17 @@ const GenerationDashboard = function GenerationDashboard({
     localStorage.setItem("DASH_VARIANT", String(variant));
   }, [variant]);
 
-  const s = (dashboardStyles as any)?.[variant] ?? (dashboardStyles as any)?.vibrant ?? {};
+  const s = (dashboardStyles as unknown)?.[variant] ?? (dashboardStyles as Record<string, unknown>)?.vibrant ?? {};
   const [activeTab, setActiveTab] = useState<"blueprint" | "dossier">("blueprint");
 
-  const gp: Record<string, Status> = (((project as any)?.generation_progress ?? state?.generation_progress ?? {}) as any) || {};
-  const outline12: any[] = Array.isArray(state?.outline_12) ? state.outline_12 : [];
+  const gp: Record<string, Status> = (((project as { generation_progress?: unknown })?.generation_progress ?? state?.generation_progress ?? {}) as any) || {};
+  const outline12: Record<string, unknown>[] = Array.isArray(state?.outline_12) ? state.outline_12 : [];
   const chaptersArr: any[] = Array.isArray(state?.chapters) ? state.chapters : [];
 
   // GENELIBROS_V14_2_DASHBOARD_QUEUE
   // La cola y la UI usan la unión de todas las fuentes conocidas de capítulos.
   // Así un outline_12 incompleto (por ejemplo, 1 solo item) no reduce el libro a 1 capítulo.
-  const effectiveOutline: any[] = useMemo(() => {
+  const effectiveOutline: Record<string, unknown>[] = useMemo(() => {
     const byNum = new Map<number, any>();
 
 
@@ -408,7 +408,7 @@ const GenerationDashboard = function GenerationDashboard({
 
     const chapterCountHint = Number(
       state?.continuity_pack?.chapter_count ??
-        (project as any)?.continuity_pack?.chapter_count ??
+        (project as { continuity_pack?: { chapter_count?: unknown } })?.continuity_pack?.chapter_count ??
         0
     ) || 0;
 
@@ -694,7 +694,7 @@ const GenerationDashboard = function GenerationDashboard({
             </div>
 
             <div className="grid gap-3">
-              {effectiveOutline.map((ch: any) => {
+              {effectiveOutline.map((ch: Record<string, unknown>) => {
                 const n = typeof ch?.chapter_number === "number" ? ch.chapter_number : 0;
                 const key = `chap-${n}`;
                 const st = (gp?.[key] || "pending") as Status;

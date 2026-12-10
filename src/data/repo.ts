@@ -28,9 +28,9 @@ export type ProjectRow = {
   topic: string | null;
   audience: string | null;
   tone_style: string | null;
-  dossier: any;
-  outline_12: any[];
-  continuity_pack: any;
+  dossier: unknown;
+  outline_12: unknown[];
+  continuity_pack: unknown;
   created_at: string;
   updated_at: string;
 };
@@ -60,8 +60,8 @@ function errCtx(msg: string, e: unknown): Error {
   const detail =
     typeof e === 'string'
       ? e
-      : typeof (e as any)?.message === 'string'
-        ? (e as any).message
+      : typeof (e as Record<string, unknown>)?.message === 'string'
+        ? (e as Record<string, unknown>).message
         : JSON.stringify(e);
   return new Error(`${msg}: ${detail}`);
 }
@@ -166,7 +166,7 @@ export async function deleteProject(projectId: string) {
   const { data: secRows, error: e1 } = await supabase.from('sections').select('id').eq('project_id', projectId);
   if (e1) throw errCtx('deleteProject: list sections falló', e1);
 
-  const secIds = (secRows ?? []).map((r: any) => r.id).filter(Boolean);
+  const secIds = (secRows ?? []).map((r: Record<string, unknown>) => r.id).filter(Boolean);
 
   // (2) versions
   if (secIds.length) {
@@ -346,7 +346,7 @@ export async function insertMasterSnapshot(projectId: string, title: string, con
 
     // si falla por unique, sube versión y reintenta
     const msg = (error as any)?.message ?? '';
-    const code = (error as any)?.code ?? '';
+    const code = (error as { code?: unknown })?.code ?? '';
     if (code === '23505' || /duplicate key|unique/i.test(msg)) {
       nextVersion += 1;
       continue;
@@ -423,7 +423,7 @@ export async function getUserSettings(): Promise<{ default_chapter_words: number
   // fallback si la tabla no existe todavía / RLS / etc.
   if (error) return { default_chapter_words: 3000 };
 
-  const v = Number((data as any)?.default_chapter_words ?? 3000) || 3000;
+  const v = Number((data as Record<string, unknown>)?.default_chapter_words ?? 3000) || 3000;
   return { default_chapter_words: Math.max(500, Math.min(20000, v)) };
 }
 
@@ -459,8 +459,8 @@ export async function getMyProfile() {
 
   return {
     user_id: uid,
-    email: (data as any)?.email ?? session.user.email ?? '',
-    has_access: Boolean((data as any)?.has_access),
+    email: (data as Record<string, unknown>)?.email ?? session.user.email ?? '',
+    has_access: Boolean((data as Record<string, unknown>)?.has_access),
   };
 }
 
@@ -506,5 +506,5 @@ export async function createAccessRequest(payload: {
     .single();
 
   if (error) throw error;
-  return (data as any)?.id as string;
+  return (data as Record<string, unknown>)?.id as string;
 }

@@ -1,3 +1,4 @@
+import type { ErrorLike } from "./error-like.js";
 // ==========================================
 // FILE: src/lib/editor.ts
 // ==========================================
@@ -374,7 +375,7 @@ function extractFirstJsonObject(text: string): string | null {
   return last > first ? t.slice(first, last + 1) : null;
 }
 
-function parseJsonCandidate(candidate: string): any {
+function parseJsonCandidate(candidate: string): unknown {
   const cleaned = cleanModelText(candidate);
 
   // pipeline de reparaciones locales (sin IA)
@@ -393,13 +394,14 @@ function parseJsonCandidate(candidate: string): any {
   }
 }
 
-export function safeJsonParse(text: string): any {
+export function safeJsonParse(text: string): unknown {
   const t = cleanModelText(text);
   if (!t) throw new Error("Respuesta vacía");
 
   try {
     return parseJsonCandidate(t);
-  } catch (firstError: any) {
+  } catch (firstError_: unknown) {
+    const firstError = firstError_ as ErrorLike;
     const obj = extractFirstJsonObject(t);
     if (!obj) {
       throw new Error(`No se pudo extraer JSON. ${firstError?.message || ""}`.trim());
@@ -407,7 +409,8 @@ export function safeJsonParse(text: string): any {
 
     try {
       return parseJsonCandidate(obj);
-    } catch (secondError: any) {
+    } catch (secondError_: unknown) {
+      const secondError = secondError_ as ErrorLike;
       const preview = obj.slice(0, 1200);
       throw new Error(`JSON inválido del modelo: ${secondError?.message || secondError}. Preview: ${preview}`);
     }
@@ -546,12 +549,12 @@ function escapeRegExp(s: string): string {
 /* ----------------------- progress computed from text ----------------------- */
 
 export function recomputeGenerationProgress(project: Project): GenerationProgress {
-  const prev = ((project as any).generation_progress as AnyRecord) || {};
+  const prev = ((project as { generation_progress?: unknown }).generation_progress as AnyRecord) || {};
   const progress: GenerationProgress = { ...(prev as GenerationProgress) };
-  const st = ((project as any).state as AnyRecord) || {};
+  const st = ((project as { state?: unknown }).state as AnyRecord) || {};
 
-  const proposalText = ensureString((st as any).proposal?.text, "");
-  const introText = ensureString((st as any).introduction?.text, "");
+  const proposalText = ensureString((st as { proposal?: { text?: unknown } }).proposal?.text, "");
+  const introText = ensureString((st as { introduction?: { text?: unknown } }).introduction?.text, "");
 
   const PROPOSAL_MIN_WORDS = 2000;
   const INTRO_MIN_WORDS = 1200;
@@ -562,8 +565,8 @@ export function recomputeGenerationProgress(project: Project): GenerationProgres
   if (progress.proposal !== "generating") progress.proposal = proposalDone ? "completed" : "pending";
   if (progress.intro !== "generating") progress.intro = introDone ? "completed" : "pending";
 
-  const outline = ensureArray<any>((st as any).outline_12, []);
-  const chapters = ensureArray<any>((st as any).chapters, []);
+  const outline = ensureArray<any>((st as Record<string, unknown>).outline_12, []);
+  const chapters = ensureArray<any>((st as Record<string, unknown>).chapters, []);
 
   const byNum = new Map<number, any>();
   for (const c of chapters) {
@@ -594,15 +597,15 @@ export function clipText(s: string, maxChars: number): string {
 }
 
 export function compactStateForComposer(project: Project, maxMasterChars: number): AnyRecord {
-  const st = ((project as any).state as AnyRecord) ?? {};
-  const dash = ((project as any).dashboard as AnyRecord) ?? {};
-  const md = ((project as any).master_document as AnyRecord) ?? {};
+  const st = ((project as { state?: unknown }).state as AnyRecord) ?? {};
+  const dash = ((project as { dashboard?: unknown }).dashboard as AnyRecord) ?? {};
+  const md = ((project as { master_document?: unknown }).master_document as AnyRecord) ?? {};
   return {
     ...st,
     dashboard: dash,
     master_document: {
-      title: ensureString((md as any).title, ""),
-      text: clipText(ensureString((md as any).text, ""), maxMasterChars),
+      title: ensureString((md as Record<string, unknown>).title, ""),
+      text: clipText(ensureString((md as Record<string, unknown>).text, ""), maxMasterChars),
     },
   };
 }
@@ -748,7 +751,7 @@ function getCanonicalBookTitle(currentProject: any, mergedState: any, dashboard?
   return "Libro sin título";
 }
 
-function enforceCanonicalBookTitle(currentProject: any, mergedState: any, dashboard?: any): string {
+function enforceCanonicalBookTitle(currentProject: unknown, mergedState: any, dashboard?: Record<string, unknown>): string {
   const canonicalTitle = getCanonicalBookTitle(currentProject, mergedState, dashboard);
 
   if (mergedState && typeof mergedState === "object") {
@@ -826,10 +829,10 @@ export function buildOutsiderDemoOutline(previousOutline: any[] = [], targetWord
   });
 }
 
-export function repairLegacyOutsiderProject(db: any): {
+export function repairLegacyOutsiderProject(db: Record<string, unknown>): {
   title: string;
   topic: string;
-  outline_12: any[];
+  outline_12: unknown[];
   continuity_pack: AnyRecord;
 } | null {
   const title = ensureString(db?.title, "").trim();
@@ -837,8 +840,8 @@ export function repairLegacyOutsiderProject(db: any): {
   const unmistakablePrompt = /(?:#\s*PROMPT\s+MAESTRO|MISI[ÓO]N\s+GENERAL)/i.test(topic);
   const outsiderTopic = /\bEL\s+OUTSIDER\b/i.test(topic) && /2028/.test(topic);
   const legacyTitle = /MISI[ÓO]N\s+GENERAL|^Libro sin t[ií]tulo$|^Nuevo libro$/i.test(title);
-  const previousOutline = ensureArray<any>(db?.outline_12, []);
-  const hasGenericTitles = previousOutline.some((item: any) => {
+  const previousOutline = ensureArray<unknown>(db?.outline_12, []);
+  const hasGenericTitles = previousOutline.some((item: Record<string, unknown>) => {
     const n = Number(item?.chapter_number ?? 0) || 0;
     const candidate = ensureString(item?.chapter_title, ensureString(item?.title, "")).trim();
     return n > 0 && (!candidate || /^(?:cap[ií]tulo|chapter|parte)\s*\d+\s*$/i.test(candidate));
@@ -862,19 +865,19 @@ export function buildMasterFromState(state: ProjectState, title?: string): strin
   const bookTitle = (title || (state as any).book_title || "Documento maestro").trim();
   parts.push(`# ${bookTitle}\n`);
 
-  const proposalText = ensureString((state as any).proposal?.text, "").trim();
+  const proposalText = ensureString((state as { proposal?: { text?: unknown } }).proposal?.text, "").trim();
   if (proposalText) parts.push(`## Propuesta editorial\n\n${proposalText}`);
 
-  const introText = ensureString((state as any).introduction?.text, "").trim();
+  const introText = ensureString((state as { introduction?: { text?: unknown } }).introduction?.text, "").trim();
   if (introText) parts.push(`## Introducción\n\n${introText}`);
 
   const outlineTitleByNum = new Map<number, any>();
-  for (const item of ensureArray<any>((state as any).outline_12, [])) {
+  for (const item of ensureArray<any>((state as { outline_12?: unknown }).outline_12, [])) {
     const n = Number(item?.chapter_number ?? 0) || 0;
     if (n > 0) outlineTitleByNum.set(n, item);
   }
 
-  const chapters = ensureArray<any>((state as any).chapters, [])
+  const chapters = ensureArray<any>((state as { chapters?: unknown }).chapters, [])
     .slice()
     .sort((a, b) => (Number(a?.chapter_number ?? 0) || 0) - (Number(b?.chapter_number ?? 0) || 0));
 
@@ -901,33 +904,33 @@ export function buildMasterFromState(state: ProjectState, title?: string): strin
 export function normalizeProjectState(input: unknown): ProjectState {
   const state: AnyRecord = isRecord(input) ? { ...(input as AnyRecord) } : {};
 
-  const proposal = isRecord((state as any).proposal) ? { ...((state as any).proposal as AnyRecord) } : {};
+  const proposal = isRecord((state as Record<string, unknown>).proposal) ? { ...((state as Record<string, unknown>).proposal as AnyRecord) } : {};
   proposal.id = ensureString(proposal.id, "sec_proposal");
   proposal.text = ensureString(proposal.text, "");
   proposal.status = proposal.status === "COMPLETED" ? "COMPLETED" : "PENDING";
   proposal.words = typeof proposal.words === "number" ? proposal.words : 0;
-  (state as any).proposal = proposal;
+  (state as Record<string, unknown>).proposal = proposal;
 
-  const introduction = isRecord((state as any).introduction) ? { ...((state as any).introduction as AnyRecord) } : {};
+  const introduction = isRecord((state as Record<string, unknown>).introduction) ? { ...((state as Record<string, unknown>).introduction as AnyRecord) } : {};
   introduction.id = ensureString(introduction.id, "sec_introduction");
   introduction.text = ensureString(introduction.text, "");
   introduction.status = introduction.status === "COMPLETED" ? "COMPLETED" : "PENDING";
   introduction.words = typeof introduction.words === "number" ? introduction.words : 0;
-  (state as any).introduction = introduction;
+  (state as Record<string, unknown>).introduction = introduction;
 
   // Legacy recovery must run before outline normalization so an old saved
   // "Capítulo N" can be replaced by an explicit title from the original brief.
-  (state as any).book_topic = ensureString((state as any).book_topic, ensureString((state as any).bookTopic, ""));
-  (state as any).bookTopic = (state as any).book_topic;
+  (state as Record<string, unknown>).book_topic = ensureString((state as Record<string, unknown>).book_topic, ensureString((state as Record<string, unknown>).bookTopic, ""));
+  (state as Record<string, unknown>).bookTopic = (state as Record<string, unknown>).book_topic;
   const briefChapterTitles = extractChapterTitlesFromBrief((state as any).book_topic);
   const explicitBriefBookTitle = extractBookTitleFromBrief((state as any).book_topic);
-  const existingStateBookTitle = ensureString((state as any).book_title, ensureString((state as any).bookTitle, ""));
+  const existingStateBookTitle = ensureString((state as Record<string, unknown>).book_title, ensureString((state as Record<string, unknown>).bookTitle, ""));
   if (explicitBriefBookTitle && isBadBookTitle(existingStateBookTitle)) {
-    (state as any).book_title = explicitBriefBookTitle;
-    (state as any).bookTitle = explicitBriefBookTitle;
+    (state as Record<string, unknown>).book_title = explicitBriefBookTitle;
+    (state as Record<string, unknown>).bookTitle = explicitBriefBookTitle;
   }
 
-  (state as any).outline_12 = ensureArray<any>((state as any).outline_12, []).map((o: any, idx: number) => {
+  (state as Record<string, unknown>).outline_12 = ensureArray<unknown>((state as Record<string, unknown>).outline_12, []).map((o: Record<string, unknown>, idx: number) => {
     const chapterNum = Number(o?.chapter_number ?? o?.chapterNumber ?? (idx + 1)) || idx + 1;
     const normalized: AnyRecord = isRecord(o) ? { ...(o as AnyRecord) } : {};
     normalized.id = ensureString(normalized.id, `outline_${String(chapterNum).padStart(2, "0")}`);
@@ -947,12 +950,12 @@ export function normalizeProjectState(input: unknown): ProjectState {
     return normalized;
   });
 
-  (state as any).chapters = ensureArray<any>((state as any).chapters, []).map((c: any, idx: number) => {
+  (state as Record<string, unknown>).chapters = ensureArray<unknown>((state as Record<string, unknown>).chapters, []).map((c: Record<string, unknown>, idx: number) => {
     const cn = Number(c?.chapter_number ?? c?.chapterNumber ?? c?.number ?? (idx + 1)) || idx + 1;
     const normalized: AnyRecord = isRecord(c) ? { ...(c as AnyRecord) } : {};
     normalized.chapter_number = cn;
     normalized.id = ensureString(normalized.id, `sec_chapter_${String(cn).padStart(2, "0")}`);
-    const planned = (state as any).outline_12.find((o: any) => o.chapter_number === cn);
+    const planned = (state as any).outline_12.find((o: Record<string, unknown>) => o.chapter_number === cn);
     normalized.title = pickCanonicalChapterTitle(cn, planned?.chapter_title, planned?.title, normalized.title, normalized.chapter_title);
     normalized.text = stripLeadingChapterHeading(ensureString(normalized.text, ""), cn, normalized.title);
     normalized.status = normalized.status === "COMPLETED" ? "COMPLETED" : "PENDING";
@@ -960,21 +963,21 @@ export function normalizeProjectState(input: unknown): ProjectState {
     return normalized;
   });
 
-  const continuity = isRecord((state as any).continuity_pack) ? { ...((state as any).continuity_pack as AnyRecord) } : {};
+  const continuity = isRecord((state as Record<string, unknown>).continuity_pack) ? { ...((state as Record<string, unknown>).continuity_pack as AnyRecord) } : {};
   continuity.style_guide = ensureString(continuity.style_guide, "");
   continuity.canon = ensureString(continuity.canon, "");
   continuity.outline_progress = ensureString(continuity.outline_progress, "");
   continuity.open_loops = ensureArray(continuity.open_loops, []);
   continuity.chapter_summaries = ensureArray(continuity.chapter_summaries, []);
   continuity.next_chapter_plan = ensureArray(continuity.next_chapter_plan, []);
-  (state as any).continuity_pack = continuity;
+  (state as Record<string, unknown>).continuity_pack = continuity;
 
-  (state as any).project_id = ensureString((state as any).project_id, ensureString((state as any).projectId, `proj_${Date.now()}`));
-  (state as any).book_title = ensureString((state as any).book_title, ensureString((state as any).bookTitle, "Libro sin título"));
-  (state as any).bookTitle = (state as any).book_title;
-  (state as any).book_topic = ensureString((state as any).book_topic, ensureString((state as any).bookTopic, ""));
-  (state as any).audience = ensureString((state as any).audience, "");
-  (state as any).tone_style = ensureString((state as any).tone_style, "");
+  (state as Record<string, unknown>).project_id = ensureString((state as Record<string, unknown>).project_id, ensureString((state as Record<string, unknown>).projectId, `proj_${Date.now()}`));
+  (state as Record<string, unknown>).book_title = ensureString((state as Record<string, unknown>).book_title, ensureString((state as Record<string, unknown>).bookTitle, "Libro sin título"));
+  (state as Record<string, unknown>).bookTitle = (state as Record<string, unknown>).book_title;
+  (state as Record<string, unknown>).book_topic = ensureString((state as Record<string, unknown>).book_topic, ensureString((state as Record<string, unknown>).bookTopic, ""));
+  (state as Record<string, unknown>).audience = ensureString((state as Record<string, unknown>).audience, "");
+  (state as Record<string, unknown>).tone_style = ensureString((state as Record<string, unknown>).tone_style, "");
 
   return state as unknown as ProjectState;
 }
@@ -997,24 +1000,24 @@ export function mergeProjectState(prev: ProjectState | undefined, next: ProjectS
 
   const merged: AnyRecord = { ...(prev as any), ...(next as any) };
   // The author's original brief is input, not a field for the model to rewrite.
-  merged.book_topic = ensureString((prev as any).book_topic, "").trim() || ensureString((next as any).book_topic, "");
+  merged.book_topic = ensureString((prev as { book_topic?: unknown }).book_topic, "").trim() || ensureString((next as { book_topic?: unknown }).book_topic, "");
   merged.bookTopic = merged.book_topic;
   for (const key of ["audience", "tone_style"]) {
-    if (!ensureString(merged[key], "").trim()) merged[key] = (prev as any)[key] || "";
+    if (!ensureString(merged[key], "").trim()) merged[key] = (prev as unknown)[key] || "";
   }
 
   merged.proposal = { ...(prev as any).proposal, ...(next as any).proposal };
-  if (!ensureString(merged.proposal?.text, "").trim() && ensureString((prev as any).proposal?.text, "").trim()) {
+  if (!ensureString(merged.proposal?.text, "").trim() && ensureString((prev as { proposal?: { text?: unknown } }).proposal?.text, "").trim()) {
     merged.proposal = { ...(prev as any).proposal };
   }
 
   merged.introduction = { ...(prev as any).introduction, ...(next as any).introduction };
-  if (!ensureString(merged.introduction?.text, "").trim() && ensureString((prev as any).introduction?.text, "").trim()) {
+  if (!ensureString(merged.introduction?.text, "").trim() && ensureString((prev as { introduction?: { text?: unknown } }).introduction?.text, "").trim()) {
     merged.introduction = { ...(prev as any).introduction };
   }
 
-  const prevOutline = ensureArray<any>((prev as any).outline_12, []);
-  const nextOutline = ensureArray<any>((next as any).outline_12, []);
+  const prevOutline = ensureArray<any>((prev as { outline_12?: unknown }).outline_12, []);
+  const nextOutline = ensureArray<any>((next as { outline_12?: unknown }).outline_12, []);
   const outlineByNum = new Map<number, any>();
 
   for (const o of prevOutline) outlineByNum.set(Number(o?.chapter_number ?? 0) || 0, o);
@@ -1032,8 +1035,8 @@ export function mergeProjectState(prev: ProjectState | undefined, next: ProjectS
     .filter(Boolean)
     .sort((a, b) => (a.chapter_number ?? 0) - (b.chapter_number ?? 0));
 
-  const prevCh = ensureArray<any>((prev as any).chapters, []);
-  const nextCh = ensureArray<any>((next as any).chapters, []);
+  const prevCh = ensureArray<any>((prev as { chapters?: unknown }).chapters, []);
+  const nextCh = ensureArray<any>((next as { chapters?: unknown }).chapters, []);
   const byNum = new Map<number, any>();
 
   for (const c of prevCh) {
@@ -1077,8 +1080,8 @@ export function mergeProjectState(prev: ProjectState | undefined, next: ProjectS
 
   merged.continuity_pack = { ...(prev as any).continuity_pack, ...(next as any).continuity_pack };
   for (const k of ["style_guide", "canon", "outline_progress"] as const) {
-    if (!ensureString(merged.continuity_pack?.[k], "").trim() && ensureString((prev as any).continuity_pack?.[k], "").trim()) {
-      merged.continuity_pack[k] = (prev as any).continuity_pack[k];
+    if (!ensureString(merged.continuity_pack?.[k], "").trim() && ensureString((prev as { continuity_pack?: unknown }).continuity_pack?.[k], "").trim()) {
+      merged.continuity_pack[k] = (prev as { continuity_pack?: unknown }).continuity_pack[k];
     }
   }
 
@@ -1092,15 +1095,15 @@ export function mergeProjectState(prev: ProjectState | undefined, next: ProjectS
  * ver 20261117_dedupe_singleton_sections.sql), gana la más reciente con texto
  * real; nunca una vacía si existe otra con contenido.
  */
-export function pickSingletonSection(sections: any[], type: "PROPOSAL" | "INTRODUCTION"): any | undefined {
-  const rows = ensureArray<any>(sections, []).filter((s: any) => s?.type === type);
+export function pickSingletonSection(sections: unknown[], type: "PROPOSAL" | "INTRODUCTION"): any | undefined {
+  const rows = ensureArray<unknown>(sections, []).filter((s: Record<string, unknown>) => s?.type === type);
   if (rows.length <= 1) return rows[0];
   const time = (s: any) => Date.parse(ensureString(s?.updated_at, ensureString(s?.created_at, ""))) || 0;
-  const byRecent = rows.slice().sort((a: any, b: any) => time(b) - time(a));
-  return byRecent.find((s: any) => hasGeneratedText(s?.content)) ?? byRecent.find((s: any) => ensureString(s?.content, "").trim()) ?? byRecent[0];
+  const byRecent = rows.slice().sort((a: unknown, b: unknown) => time(b) - time(a));
+  return byRecent.find((s: Record<string, unknown>) => hasGeneratedText(s?.content)) ?? byRecent.find((s: Record<string, unknown>) => ensureString(s?.content, "").trim()) ?? byRecent[0];
 }
 
-export function mapDbFullToProject(db: any, sections: any[], masterLatest: any): Project {
+export function mapDbFullToProject(db: Record<string, unknown>, sections: unknown[], masterLatest: Record<string, unknown>): Project {
   const legacyRepair = repairLegacyOutsiderProject(db);
   const sourceDb = legacyRepair ? { ...db, ...legacyRepair } : db;
   const sourceOutline = ensureArray<any>(sourceDb?.outline_12, []);
@@ -1108,12 +1111,12 @@ export function mapDbFullToProject(db: any, sections: any[], masterLatest: any):
   const intro = pickSingletonSection(sections, "INTRODUCTION");
 
   const chapters = sections
-    .filter((s: any) => s?.type === "CHAPTER")
+    .filter((s: Record<string, unknown>) => s?.type === "CHAPTER")
     .slice()
     .sort((a: any, b: any) => (a?.chapter_number ?? 0) - (b?.chapter_number ?? 0))
-    .map((s: any) => {
+    .map((s: Record<string, unknown>) => {
       const n = Number(s?.chapter_number ?? 0) || 0;
-      const outlineItem = sourceOutline.find((o: any) => Number(o?.chapter_number ?? 0) === n);
+      const outlineItem = sourceOutline.find((o: Record<string, unknown>) => Number(o?.chapter_number ?? 0) === n);
       const title = pickCanonicalChapterTitle(n, outlineItem?.chapter_title, outlineItem?.title, s?.title, s?.chapter_title);
       const text = stripLeadingChapterHeading(ensureString(s?.content, ""), n, title);
       return {
@@ -1137,7 +1140,7 @@ export function mapDbFullToProject(db: any, sections: any[], masterLatest: any):
       if (chapters.length) return buildOutlineFromChapterSections(chapters as any);
       return [];
     })(),
-    continuity_pack: (sourceDb?.continuity_pack ?? {}) as any,
+    continuity_pack: (sourceDb?.continuity_pack ?? {}) as unknown,
     proposal: {
       id: "sec_proposal",
       text: ensureString(proposal?.content, ""),
@@ -1157,8 +1160,8 @@ export function mapDbFullToProject(db: any, sections: any[], masterLatest: any):
   const canonicalTitle = legacyRepair
     ? ensureString(sourceDb?.title, "Libro sin título")
     : getCanonicalBookTitle({ title: ensureString(db?.title, "") }, state, db?.dossier ?? {});
-  (state as any).book_title = canonicalTitle;
-  (state as any).bookTitle = canonicalTitle;
+  (state as { book_title?: unknown }).book_title = canonicalTitle;
+  (state as { bookTitle?: unknown }).bookTitle = canonicalTitle;
   const rebuiltMasterText = buildMasterFromState(state, canonicalTitle).trim();
   const masterText = rebuiltMasterText || ensureString(masterLatest?.content, "").trim();
 
@@ -1168,7 +1171,7 @@ export function mapDbFullToProject(db: any, sections: any[], masterLatest: any):
         menu_items: [
           { id: "proposal", label: "Propuesta editorial" },
           { id: "intro", label: "Introducción" },
-          ...sourceOutline.map((item: any) => ({
+          ...sourceOutline.map((item: Record<string, unknown>) => ({
             id: `chap-${item.chapter_number}`,
             label: `Capítulo ${item.chapter_number}: ${item.chapter_title}`,
           })),
@@ -1185,21 +1188,21 @@ export function mapDbFullToProject(db: any, sections: any[], masterLatest: any):
       title: canonicalTitle,
       text: masterText,
       chunks: masterText ? [{ index: 1, total: 1, text: masterText }] : [],
-    } as any,
-    generation_progress: {} as any,
+    } as unknown,
+    generation_progress: {} as unknown,
   } as Project;
 
   if (legacyRepair) {
-    (p as any).__legacyRepair = legacyRepair;
+    (p as { __legacyRepair?: unknown }).__legacyRepair = legacyRepair;
   }
 
-  (p as any).generation_progress = recomputeGenerationProgress(p);
+  (p as { generation_progress?: unknown }).generation_progress = recomputeGenerationProgress(p);
   return p;
 }
 
 /* ---------------------- outline extraction + fallback ---------------------- */
 
-function looksLikeOutlineArray(arr: any[]): boolean {
+function looksLikeOutlineArray(arr: unknown[]): boolean {
   if (!Array.isArray(arr) || arr.length < 1) return false;
 
   const sample = arr.slice(0, 12);
@@ -1215,7 +1218,7 @@ function looksLikeOutlineArray(arr: any[]): boolean {
   return recognized >= required;
 }
 
-function deepFindOutline(node: any, depth = 0): any[] | null {
+function deepFindOutline(node: unknown, depth = 0): unknown[] | null {
   if (depth > 6) return null;
 
   if (Array.isArray(node)) {
@@ -1231,11 +1234,11 @@ function deepFindOutline(node: any, depth = 0): any[] | null {
     const keys = Object.keys(node);
     const preferred = keys.filter((k) => /outline|blueprint|chapters/i.test(k));
     for (const k of preferred) {
-      const found = deepFindOutline((node as any)[k], depth + 1);
+      const found = deepFindOutline((node as unknown)[k], depth + 1);
       if (found) return found;
     }
     for (const k of keys) {
-      const found = deepFindOutline((node as any)[k], depth + 1);
+      const found = deepFindOutline((node as unknown)[k], depth + 1);
       if (found) return found;
     }
   }
@@ -1251,7 +1254,7 @@ function recoverLegacyStateFromDashboard(state: ProjectState, dashboard?: AnyRec
   if (!dashboardOutline?.length) return state;
 
   const st = state as AnyRecord;
-  const currentOutline = ensureArray<any>(st.outline_12, []);
+  const currentOutline = ensureArray<unknown>(st.outline_12, []);
   const chapterCountHint = Number(st?.continuity_pack?.chapter_count ?? 0) || 0;
 
   const dashboardByNum = new Map<number, any>();
@@ -1271,7 +1274,7 @@ function recoverLegacyStateFromDashboard(state: ProjectState, dashboard?: AnyRec
         .sort(([a], [b]) => a - b)
         .map(([n, item]) => ({ ...(item as AnyRecord), chapter_number: n }));
 
-  st.outline_12 = recoveryBase.map((item: any, idx: number) => {
+  st.outline_12 = recoveryBase.map((item: Record<string, unknown>, idx: number) => {
     const n = Number(item?.chapter_number ?? item?.chapterNumber ?? idx + 1) || idx + 1;
     const fromDashboard = dashboardByNum.get(n);
     return {
@@ -1295,7 +1298,7 @@ function recoverLegacyStateFromDashboard(state: ProjectState, dashboard?: AnyRec
     if (n > 0) plannedByNum.set(n, item);
   }
 
-  st.chapters = ensureArray<any>(st.chapters, []).map((chapter: any, idx: number) => {
+  st.chapters = ensureArray<unknown>(st.chapters, []).map((chapter: Record<string, unknown>, idx: number) => {
     const n = Number(chapter?.chapter_number ?? chapter?.chapterNumber ?? idx + 1) || idx + 1;
     const planned = plannedByNum.get(n);
     const title = pickCanonicalChapterTitle(
@@ -1317,13 +1320,13 @@ function recoverLegacyStateFromDashboard(state: ProjectState, dashboard?: AnyRec
 }
 
 export function ensureOutline12InState(state: AnyRecord, dashboard?: AnyRecord): AnyRecord {
-  const outline = ensureArray<any>((state as any).outline_12, []);
+  const outline = ensureArray<unknown>((state as Record<string, unknown>).outline_12, []);
   if (outline.length) return state;
 
   const candidate = dashboard ? deepFindOutline(dashboard) : null;
   if (!candidate) return state;
 
-  (state as any).outline_12 = candidate;
+  (state as Record<string, unknown>).outline_12 = candidate;
   return state;
 }
 
@@ -1359,7 +1362,7 @@ export function sealGeneratedSections(prevState: any, mergedState: any, ctx?: Pr
   }
   if (!sealed.size) return;
 
-  const chapters = ensureArray<any>(mergedState.chapters, []).map((ch: any) => {
+  const chapters = ensureArray<unknown>(mergedState.chapters, []).map((ch: Record<string, unknown>) => {
     const n = Number(ch?.chapter_number ?? 0) || 0;
     const original = sealed.get(n);
     if (!original) return ch;
@@ -1369,7 +1372,7 @@ export function sealGeneratedSections(prevState: any, mergedState: any, ctx?: Pr
   // Un capítulo sellado que la respuesta omitió también se conserva.
   for (const original of sealed.values()) chapters.push({ ...original });
   mergedState.chapters = chapters.sort(
-    (a: any, b: any) => (Number(a?.chapter_number) || 0) - (Number(b?.chapter_number) || 0)
+    (a: Record<string, unknown>, b: Record<string, unknown>) => (Number(a?.chapter_number) || 0) - (Number(b?.chapter_number) || 0)
   );
 }
 
@@ -1380,21 +1383,21 @@ export function processEngineResult(result: EngineResult, currentProject: Projec
 
   if (ctx?.action === "GENERATE_CHAPTER" && ctx?.chapterNum) {
     const expected = ctx.chapterNum;
-    const chs = ensureArray<any>((nextState as any).chapters, []);
-    const pickWords = (x: any) => countWordsQuick(ensureString(x?.text, ""));
+    const chs = ensureArray<any>((nextState as { chapters?: unknown }).chapters, []);
+    const pickWords = (x: Record<string, unknown>) => countWordsQuick(ensureString(x?.text, ""));
 
-    let chosen = chs.find((c: any) => Number(c?.chapter_number ?? 0) === expected);
+    let chosen = chs.find((c: Record<string, unknown>) => Number(c?.chapter_number ?? 0) === expected);
     if (!chosen || !ensureString(chosen?.text, "").trim()) {
       throw new Error(`El motor no devolvió contenido para el capítulo ${expected}. No se ha reemplazado ningún capítulo.`);
     }
 
     if (chosen) {
-      const currentState: any = (currentProject as any)?.state ?? {};
+      const currentState: Record<string, unknown> = (currentProject as any)?.state ?? {};
       const planned = ensureArray<any>(currentState?.outline_12, []).find(
-        (item: any) => Number(item?.chapter_number ?? 0) === expected
+        (item: Record<string, unknown>) => Number(item?.chapter_number ?? 0) === expected
       );
       const existingChapter = ensureArray<any>(currentState?.chapters, []).find(
-        (item: any) => Number(item?.chapter_number ?? 0) === expected
+        (item: Record<string, unknown>) => Number(item?.chapter_number ?? 0) === expected
       );
       const title = pickCanonicalChapterTitle(
         expected,
@@ -1406,33 +1409,33 @@ export function processEngineResult(result: EngineResult, currentProject: Projec
         chosen?.chapter_title
       );
       const text = stripLeadingChapterHeading(ensureString(chosen?.text, ""), expected, title);
-      (nextState as any).chapters = [{ ...(chosen as any), chapter_number: expected, title, text }];
+      (nextState as { chapters?: unknown }).chapters = [{ ...(chosen as Record<string, unknown>), chapter_number: expected, title, text }];
     } else {
-      (nextState as any).chapters = [];
+      (nextState as { chapters?: unknown }).chapters = [];
     }
   }
 
-  const mergedState = mergeProjectState((currentProject as any)?.state as any, nextState);
-  sealGeneratedSections((currentProject as any)?.state, mergedState, ctx);
+  const mergedState = mergeProjectState((currentProject as { state?: unknown })?.state as any, nextState);
+  sealGeneratedSections((currentProject as { state?: unknown })?.state, mergedState, ctx);
 
   const canonicalTitle = enforceCanonicalBookTitle(currentProject, mergedState, dashboard);
   const stateMaster = buildMasterFromState(mergedState, canonicalTitle).trim();
-  const prevMaster = ensureString((currentProject as any)?.master_document?.text, "").trim();
+  const prevMaster = ensureString((currentProject as { master_document?: { text?: unknown } })?.master_document?.text, "").trim();
   const finalMaster = stateMaster || prevMaster;
 
   const updatedProject: Project = {
-    id: ensureString((currentProject as any)?.id, ensureString((mergedState as any).project_id, `proj_${Date.now()}`)),
+    id: ensureString((currentProject as { id?: unknown })?.id, ensureString((mergedState as { project_id?: unknown }).project_id, `proj_${Date.now()}`)),
     title: canonicalTitle,
     state: mergedState,
     master_document: {
       title: canonicalTitle,
       text: finalMaster,
       chunks: finalMaster ? [{ index: 1, total: 1, text: finalMaster }] : [],
-    } as any,
-    dashboard: result.dashboard as any,
-    generation_progress: currentProject ? ({ ...(((currentProject as any).generation_progress as AnyRecord) || {}) } as any) : ({} as any),
+    } as unknown,
+    dashboard: result.dashboard as unknown,
+    generation_progress: currentProject ? ({ ...(((currentProject as { generation_progress?: unknown }).generation_progress as AnyRecord) || {}) } as unknown) : ({} as unknown),
   } as Project;
 
-  (updatedProject as any).generation_progress = recomputeGenerationProgress(updatedProject);
+  (updatedProject as { generation_progress?: unknown }).generation_progress = recomputeGenerationProgress(updatedProject);
   return updatedProject;
 }

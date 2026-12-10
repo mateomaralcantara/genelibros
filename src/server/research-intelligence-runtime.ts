@@ -1,3 +1,4 @@
+import type { ErrorLike } from "../lib/error-like.js";
 import { GoogleGenAI } from "@google/genai";
 import crypto from "node:crypto";
 import dns from "node:dns/promises";
@@ -45,12 +46,13 @@ async function generateJson(input: { system: string; prompt: string; temperature
         responseMimeType: "application/json",
         temperature: input.temperature ?? 0.2,
         maxOutputTokens,
-      } as any,
+      } as unknown,
     });
     aggregate = addUsage(aggregate, usageOf(response as AnyRow));
     const text = clean((response as AnyRow)?.text);
     try { return { data: parseJson(text), usage: aggregate, model: MODEL }; }
-    catch (error: any) {
+    catch (error_: unknown) {
+      const error = error_ as ErrorLike;
       lastError = error;
       const finish = clean((response as AnyRow)?.candidates?.[0]?.finishReason).toUpperCase();
       const truncated = finish.includes("MAX_TOKENS") || /unterminated string|unexpected end/i.test(String(error?.message || error));
@@ -136,7 +138,7 @@ Summarize only evidence explicitly supported by Google Search grounding.`,
     config: {
       temperature: 0.1,
       tools: [{ googleSearch: {} }],
-    } as any,
+    } as unknown,
   });
 
   const candidate =
