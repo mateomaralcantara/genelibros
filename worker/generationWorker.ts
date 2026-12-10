@@ -41,7 +41,7 @@ async function updateJob(id: string, patch: Record<string, any>) {
 
 async function callGeminiPlain(prompt: string, model: string, maxOutputTokens: number, temperature = 0.75): Promise<string> {
   const models = Array.from(new Set([model || DEFAULT_MODEL, ...FALLBACK_MODELS]));
-  let lastErr: any = null;
+  let lastErr: unknown = null;
   for (const m of models) {
     try {
       const resp = await ai.models.generateContent({

@@ -6,7 +6,7 @@ const runtimePath = path.resolve(root, "src/server/deep-work-runtime.ts");
 const workerPath = path.resolve(root, "src/server/vercel-handlers/deep-work-worker.ts");
 const packagePath = path.resolve(root, "package.json");
 const preflightPath = path.resolve(root, "scripts/deep-work-chapter-preflight.mjs");
-const modelCompatPath = path.resolve(root, "scripts/patch-deep-work-model-compat.mjs");
+const modelCompatPath = path.resolve(root, "scripts/archive/patches/patch-deep-work-model-compat.mjs");
 const launcherPath = path.resolve(root, "scripts/run-vercel-dev-with-local-env.mjs");
 const productionRunnerPath = path.resolve(root, "scripts/run-deep-production-v1.mjs");
 
@@ -35,9 +35,9 @@ const checks = [
   ["worker carries context to repair", worker.includes("context: result.context") && worker.includes("researchContext: result.researchContext")],
   ["preflight defaults to 7-call first pass", preflight.includes('argValue("--max-calls", "7")') && preflight.includes("firstPassOnly")],
   ["preflight blocks missing research", preflight.includes("BLOCKED: no existe Research certificado ready_for_writing")],
-  ["dev installs guard and model compat before server", String(pkg.scripts?.["deep:11c:dev"] || "").includes("patch-deep-work-credit-guard.mjs") && String(pkg.scripts?.["deep:11c:dev"] || "").includes("patch-deep-work-model-compat.mjs")],
-  ["worker installs guard and model compat", String(pkg.scripts?.["deep:11c:worker"] || "").includes("patch-deep-work-credit-guard.mjs") && String(pkg.scripts?.["deep:11c:worker"] || "").includes("patch-deep-work-model-compat.mjs")],
-  ["Production V1 installs guard and model compat", productionRunner.includes('runNode("scripts/patch-deep-work-credit-guard.mjs")') && productionRunner.includes('runNode("scripts/patch-deep-work-model-compat.mjs")')],
+  ["dev/worker no reescriben el código al arrancar (parches consolidados)", !String(pkg.scripts?.["deep:11c:dev"] || "").includes("scripts/patch-") && !String(pkg.scripts?.["deep:11c:worker"] || "").includes("scripts/patch-")],
+  ["guard consolidado en el worker y modelo migrado", worker.includes("CREDIT_BUDGET_EXHAUSTED") && !runtime.includes("gemini-2.5-flash") && !worker.includes("gemini-2.5-flash")],
+  ["Production V1 no parchea en caliente", !productionRunner.includes("scripts/patch-")],
 ];
 
 let failed = 0;

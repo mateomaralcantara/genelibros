@@ -1,8 +1,10 @@
+import { readRuntimeSource } from "../tests/read-worker.mjs";
+import { readWorkerSource } from "../tests/read-worker.mjs";
 import fs from "node:fs";
 import path from "node:path";
 
-const runtime = fs.readFileSync(path.resolve("src/server/research-intelligence-runtime.ts"), "utf8");
-const worker = fs.readFileSync(path.resolve("src/server/vercel-handlers/research-worker.ts"), "utf8");
+const runtime = readRuntimeSource();
+const worker = readWorkerSource();
 const preflight = fs.readFileSync(path.resolve("scripts/research-chapter-preflight.mjs"), "utf8");
 const localWorkerRunner = fs.readFileSync(path.resolve("scripts/run-research-worker-local.mjs"), "utf8");
 const researchDevRunner = fs.readFileSync(path.resolve("scripts/run-research-vercel-dev-with-local-env.mjs"), "utf8");
@@ -28,7 +30,7 @@ const checks = [
   ["ready criteria still block critical/high gaps", runtime.includes("critical.length===0")],
   ["ready criteria coverage intact", runtime.includes("coverage>=7.5")],
   ["ready criteria factual confidence intact", runtime.includes("factual>=7.5")],
-  ["worker command installs research guard", String(pkg.scripts?.["research:11d:worker"] || "").includes("patch-research-credit-guard.mjs")],
+  ["worker command no parchea en caliente (guard consolidado)", !String(pkg.scripts?.["research:11d:worker"] || "").includes("patch-") && worker.includes("RESEARCH_CREDIT_BUDGET_EXHAUSTED")],
   ["research worker loads .env.local", localWorkerRunner.includes('loadEnv(path.resolve(".env.local"))')],
   ["research worker accepts existing secret fallbacks", localWorkerRunner.includes("process.env.DEEP_WORKER_SECRET") && localWorkerRunner.includes("process.env.REFINERY_WORKER_SECRET") && localWorkerRunner.includes("process.env.OS4_WORKER_SECRET")],
   ["research dev accepts existing secret fallbacks", researchDevRunner.includes('"DEEP_WORKER_SECRET"') && researchDevRunner.includes('"REFINERY_WORKER_SECRET"') && researchDevRunner.includes('"OS4_WORKER_SECRET"')],

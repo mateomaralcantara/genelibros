@@ -53,7 +53,7 @@ function workerSecret(req: any): string {
   return clean(match?.[1]);
 }
 
-function authorize(req: any) {
+function authorize(req: unknown) {
   const expected = clean(process.env.REFINERY_WORKER_SECRET || process.env.OS4_WORKER_SECRET);
   if (!expected) {
     throw Object.assign(new Error("Configura REFINERY_WORKER_SECRET u OS4_WORKER_SECRET."), {

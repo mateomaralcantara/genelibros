@@ -113,7 +113,7 @@ export async function repairStep(input: {
     const heading = paragraphWords <= 16 && !/[.!?]$/.test(paragraph);
     const parts = heading
       ? [paragraph]
-      : paragraph.split(/(?<=[.!?])\s+(?=[A-ZÁÉÍÓÚÑÜ¿¡0-9“\"(])/u).map((s) => s.trim()).filter(Boolean);
+      : paragraph.split(/(?<=[.!?])\s+(?=[A-ZÁÉÍÓÚÑÜ¿¡0-9“"(])/u).map((s) => s.trim()).filter(Boolean);
 
     for (let s = 0; s < parts.length; s += 1) {
       unitSeq += 1;

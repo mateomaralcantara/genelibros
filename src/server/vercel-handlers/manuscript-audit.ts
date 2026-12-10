@@ -3,7 +3,7 @@ import { auditManuscript } from "../../server/refinery-runtime.js";
 import type {
   ManuscriptAuditMode,
   ManuscriptChapterInput,
-} from "../../lib/refinery/types";
+} from "../../lib/refinery/types.js";
 import { guardPaidRequest, respondGuardError } from "../request-guard.js";
 
 export const maxDuration = 300;
@@ -28,7 +28,7 @@ function bearer(req: any): string {
   return String(match?.[1] || "").trim();
 }
 
-async function authenticate(req: any) {
+async function authenticate(req: unknown) {
   const url = envUrl();
   const anon = anonKey();
   if (!url || !anon) {
@@ -240,7 +240,7 @@ export default async function handler(req: any, res: any) {
           projectId,
           result,
         );
-      } catch (error: any) {
+      } catch (error: unknown) {
         persistenceWarning =
           "La auditoría terminó, pero no pudo persistirse. Ejecuta sql/refinery-11b-schema.sql.";
       }

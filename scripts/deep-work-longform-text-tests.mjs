@@ -11,7 +11,7 @@ const checks = [
   ["longform response is plain text", runtime.includes("Devuelve SOLO el documento completo en texto plano. No uses JSON.")],
   ["longform does not request JSON mime", runtime.includes("const longformConfig: AnyRow") && runtime.includes("responseMimeType: \"application/json\"")],
   ["truncation fails closed", runtime.includes("LONGFORM_TRUNCATED por MAX_TOKENS")],
-  ["usage is still counted", runtime.includes("usage: usageOf(response as any)")],
+  ["usage is still counted", runtime.includes("usage: usageOf(response as unknown)")],
   ["critic quality JSON path remains", runtime.includes("async function generateJson") && runtime.includes("JSON.parse")],
 ];
 

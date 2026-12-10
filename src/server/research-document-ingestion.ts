@@ -1,4 +1,5 @@
 import * as XLSX from "xlsx";
+import { CanvasFactory } from "pdf-parse/worker";
 import { PDFParse } from "pdf-parse";
 
 const DEFAULT_MAX_DOCUMENT_BYTES = 25 * 1024 * 1024;
@@ -168,7 +169,8 @@ export async function extractPdfText(bytes: Uint8Array) {
     );
   }
 
-  const parser = new PDFParse({ data: bytes });
+  const parser = new PDFParse({
+    CanvasFactory, data: bytes });
   try {
     const result = await parser.getText({
       first: limits.maxPdfPages,

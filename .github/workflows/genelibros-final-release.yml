@@ -34,6 +34,15 @@ jobs:
       - name: Install dependencies
         run: npm install --no-audit --no-fund
 
+      - name: Pruebas unitarias y SQL (Postgres embebido)
+        run: |
+          npm install --no-save --no-audit --no-fund @electric-sql/pglite
+          npm run test:unit
+          npm run test:node
+
+      - name: Parches consolidados (sin drift)
+        run: npm run verify:consolidated
+
       - name: Final Genelibros gate
         run: npm run genelibros:final:verify
 

@@ -30,7 +30,7 @@ function stringArray(value: unknown, max = 24): string[] {
 
 function modelFor(depth: DeepWorkDepth) {
   if (depth === "FAST") {
-    return process.env.DEEP_FAST_MODEL || process.env.OS4_FAST_MODEL || "gemini-2.5-flash";
+    return process.env.DEEP_FAST_MODEL || process.env.OS4_FAST_MODEL || "gemini-3.6-flash";
   }
   return (
     process.env.DEEP_SUPREME_MODEL ||
@@ -83,17 +83,68 @@ function jsonCandidate(text: string): string {
   return raw.slice(start);
 }
 
+// DEEP_JSON_CONTROL_SANITIZER_V1_APPLIED
+function escapeIllegalJsonControlChars(input: string): string {
+  let out = "";
+  let inString = false;
+  let escaped = false;
+
+  for (let i = 0; i < input.length; i += 1) {
+    const char = input[i];
+
+    if (!inString) {
+      if (char === '"') inString = true;
+      out += char;
+      continue;
+    }
+
+    if (escaped) {
+      out += char;
+      escaped = false;
+      continue;
+    }
+
+    if (char === "\\") {
+      out += char;
+      escaped = true;
+      continue;
+    }
+
+    if (char === '"') {
+      out += char;
+      inString = false;
+      continue;
+    }
+
+    const code = char.charCodeAt(0);
+    if (code <= 0x1f) {
+      if (code === 0x08) out += "\\b";
+      else if (code === 0x09) out += "\\t";
+      else if (code === 0x0a) out += "\\n";
+      else if (code === 0x0c) out += "\\f";
+      else if (code === 0x0d) out += "\\r";
+      else out += "\\u" + code.toString(16).padStart(4, "0");
+      continue;
+    }
+
+    out += char;
+  }
+
+  return out;
+}
+
 function parseJson(text: string): AnyRow {
   const candidate = jsonCandidate(text);
   try {
     return JSON.parse(candidate);
   } catch {
     const repaired = candidate.replace(/,\s*([}\]])/g, "$1").replace(/\u0000/g, "");
+    const sanitized = escapeIllegalJsonControlChars(repaired);
     try {
-      return JSON.parse(repaired);
+      return JSON.parse(sanitized);
     } catch (error) {
       throw new Error(
-        `Deep Work: respuesta JSON inválida. ${String((error as any)?.message || error)}. Preview: ${repaired.slice(0, 350)}`,
+        `Deep Work: respuesta JSON inválida tras saneo local. ${String((error as any)?.message || error)}. Preview: ${sanitized.slice(0, 350)}`,
       );
     }
   }
@@ -114,8 +165,59 @@ async function generateJson(input: {
   maxOutputTokens?: number;
   temperature?: number;
 }) {
-  const model = modelFor(input.depth);
+  const creditGuardEnabled = !["0", "false", "off"].includes(
+    clean(process.env.DEEP_CREDIT_GUARD || "1").toLowerCase()
+  );
+  const budgetStage = /DEEP_PLANNER|LONG_CONTEXT_ANALYST|ALTERNATIVE_DRAFT_WRITER|CRITIC_COUNCIL|DEEP_QUALITY_JUDGE/i.test(input.system);
+  const model = creditGuardEnabled && budgetStage
+    ? clean(process.env.DEEP_BUDGET_MODEL || process.env.DEEP_FAST_MODEL || "gemini-3.6-flash")
+    : modelFor(input.depth);
 
+  // DEEP_LONGFORM_TEXT_V1_APPLIED
+  const longformTextMode = /MULTI_PASS_WRITER|ALTERNATIVE_DRAFT_WRITER|SYNTHESIS_EDITOR/i.test(input.system);
+  if (longformTextMode) {
+    const longformMaxOutputTokens = Math.min(
+      32000,
+      Math.max(24000, Number(input.maxOutputTokens || 0))
+    );
+
+    const longformConfig: AnyRow = {
+      systemInstruction: input.system + "\nSALIDA OBLIGATORIA: devuelve exclusivamente el documento completo como texto plano. NO JSON. NO fences. NO comentarios editoriales.",
+      maxOutputTokens: longformMaxOutputTokens,
+      temperature: input.temperature ?? 0.55,
+    };
+
+    if (creditGuardEnabled && budgetStage) {
+      longformConfig.thinkingConfig = {
+        thinkingBudget: Math.max(0, Number(process.env.DEEP_LONGFORM_THINKING_BUDGET || 1024)),
+        includeThoughts: false,
+      };
+    }
+
+    const response = await aiClient().models.generateContent({
+      model,
+      contents: [{ role: "user", parts: [{ text: input.prompt + "\n\nDevuelve SOLO el documento completo en texto plano. No uses JSON." }] }],
+      config: longformConfig,
+    });
+
+    const text = clean((response as any)?.text);
+    const finishReason = clean((response as any)?.candidates?.[0]?.finishReason).toUpperCase();
+    if (!text) throw new Error("Deep Work: longform vacío con " + model + ".");
+    if (finishReason.includes("MAX_TOKENS")) {
+      throw new Error("Deep Work: LONGFORM_TRUNCATED por MAX_TOKENS con " + model + "; no se reintenta automáticamente.");
+    }
+
+    return {
+      data: {
+        content: text,
+        rationale: "Longform text mode: contenido separado del JSON para evitar truncación de strings extensos.",
+        strengths: [],
+        risks: [],
+      },
+      usage: usageOf(response as unknown),
+      model,
+    };
+  }
   let maxOutputTokens = Math.max(
     1024,
     Number(input.maxOutputTokens || 8192),
@@ -130,7 +232,11 @@ async function generateJson(input: {
 
   let lastError: unknown = null;
 
-  for (let attempt = 1; attempt <= 3; attempt += 1) {
+  const generateMaxAttempts = creditGuardEnabled
+    ? Math.max(1, Number(process.env.DEEP_GENERATE_MAX_ATTEMPTS || 1))
+    : 3;
+
+  for (let attempt = 1; attempt <= generateMaxAttempts; attempt += 1) {
     const response = await aiClient().models.generateContent({
       model,
       contents: [
@@ -147,7 +253,7 @@ async function generateJson(input: {
       } as any,
     });
 
-    const callUsage = usageOf(response as any);
+    const callUsage = usageOf(response as unknown);
 
     accumulatedUsage = {
       inputTokens:
@@ -195,7 +301,7 @@ async function generateJson(input: {
         throw error;
       }
 
-      if (attempt >= 3 || maxOutputTokens >= 32000) {
+      if (attempt >= generateMaxAttempts || maxOutputTokens >= 32000) {
         throw error;
       }
 
@@ -210,7 +316,7 @@ async function generateJson(input: {
       );
 
       console.warn(
-        `[Deep Work] Respuesta truncada. Reintento ${attempt + 1}/3: ${previous} -> ${maxOutputTokens} tokens.`,
+        `[Deep Work] Respuesta truncada. Reintento ${attempt + 1}/${generateMaxAttempts}: ${previous} -> ${maxOutputTokens} tokens.`,
       );
     }
   }
@@ -513,292 +619,369 @@ export async function repairStep(input: {
   candidate: DeepDraft;
   quality: DeepQualityScore;
   targetWords: number;
+  context?: DeepContextAnalysis;
+  researchContext?: AnyRow;
 }) {
-  // TOKEN_GUARD_V5.2
-  //
-  // REPAIR jamás reinicia PLAN/CONTEXT/DRAFT/CRITIC/SYNTHESIS.
-  // Trabaja exclusivamente sobre el candidato ya sintetizado.
-  //
-  // Si el modelo devuelve una reparación incompleta o fuera de rango,
-  // hacemos un segundo intento LOCAL de REPAIR conservando como fuente
-  // el candidato completo original.
+  // TOKEN_GUARD_V5.8
+  // Estrategia principal: PRUNE, DON'T REWRITE.
+  // Si el único problema duro es longitud, Gemini solo ordena oraciones removibles.
+  // El texto final se compone localmente a partir del candidato original.
 
-  const model = clean(
+  const primaryModel = clean(
     process.env.DEEP_REPAIR_MODEL ||
-    process.env.RESEARCH_DEEP_MODEL ||
+    process.env.DEEP_BUDGET_MODEL ||
     process.env.DEEP_FAST_MODEL ||
     "gemini-3.6-flash"
   );
-
-  const targetWords = Math.max(
-    300,
-    Number(input.targetWords || 0)
+  const deepModel = clean(
+    process.env.DEEP_REPAIR_DEEP_MODEL ||
+    process.env.DEEP_REPAIR_MODEL ||
+    process.env.DEEP_BUDGET_MODEL ||
+    process.env.DEEP_FAST_MODEL ||
+    "gemini-3.6-flash"
   );
-
+  const targetWords = Math.max(300, Number(input.targetWords || 0));
   const minWords = Math.floor(targetWords * 0.92);
   const maxWords = Math.ceil(targetWords * 1.08);
+  const preferredMin = Math.max(minWords, Math.floor(targetWords * 0.98));
+  const preferredMax = Math.min(maxWords, Math.ceil(targetWords * 1.02));
 
-  const preferredMin = Math.round(targetWords * 0.98);
-  const preferredMax = Math.round(targetWords * 1.02);
-
-  const countWords = (value: string) =>
+  const countWords = (value: string) => clean(value).split(/\s+/).filter(Boolean).length;
+  const sanitizeOutput = (value: string) =>
     clean(value)
-      .split(/\s+/)
-      .filter(Boolean)
-      .length;
+      .replace(/^```(?:json|markdown|text)?\s*/i, "")
+      .replace(/\s*```$/i, "")
+      .replace(/<<<BEGIN_[A-Z_]+>>>/gi, "")
+      .replace(/<<<END_[A-Z_]+>>>/gi, "")
+      .trim();
+
+  const normalize = (value: string) =>
+    clean(value)
+      .toLowerCase()
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .replace(/[–—−]/g, "-")
+      .replace(/\s+/g, " ")
+      .trim();
+
+  const candidateText = sanitizeOutput(input.candidate.content);
+  const candidateWords = countWords(candidateText);
+
+  const factsToPreserve = Array.isArray(input.context?.factsToPreserve)
+    ? input.context!.factsToPreserve.map(clean).filter(Boolean).slice(0, 48)
+    : [];
+  const terminology = Array.isArray(input.context?.terminology)
+    ? input.context!.terminology.map(clean).filter(Boolean).slice(0, 48)
+    : [];
+  const certifiedClaims = Array.isArray(input.researchContext?.claims)
+    ? input.researchContext.claims.map((row: AnyRow) => clean(row?.claim)).filter(Boolean).slice(0, 28)
+    : [];
+
+  const qualityRepair = JSON.stringify({
+    weaknesses: input.quality?.weaknesses || [],
+    requiredRepairs: input.quality?.requiredRepairs || [],
+    unsupportedNewClaims: input.quality?.unsupportedNewClaims || [],
+  });
+
+  const hardAnchorPatterns = [
+    /\b(?:Ley|Decreto)\s+\d+(?:-\d+)?\b/gi,
+    /\b\d+(?:[.,]\d+)?\s*[–—-]\s*\d+(?:[.,]\d+)?\s*%/g,
+    /\b\d+(?:[.,]\d+)?\s*(?:%|MW|MWh|GWh|kWh(?:\s*\/\s*mes)?|US\$|RD\$)\b/gi,
+    /\b(?:OPEX|CAPEX|VAD|CRI|curtailment)\b/gi,
+  ];
+
+  const tokenizeMeaningful = (value: string) =>
+    Array.from(new Set(
+      normalize(value)
+        .replace(/[^a-z0-9%$-]+/g, " ")
+        .split(/\s+/)
+        .filter((token) => token.length >= 5 && !["entre", "sobre", "desde", "hasta", "donde", "sector", "sistema", "energia", "electrica", "dominicano", "dominicana"].includes(token))
+    ));
+
+  const factKeywordSets = [...factsToPreserve, ...certifiedClaims]
+    .map(tokenizeMeaningful)
+    .filter((tokens) => tokens.length >= 2);
+
+  const sentenceHasSemanticFact = (sentence: string) => {
+    const norm = normalize(sentence);
+    return factKeywordSets.some((tokens) => {
+      const matched = tokens.filter((token) => norm.includes(token)).length;
+      return matched >= Math.min(3, Math.max(2, Math.ceil(tokens.length * 0.45)));
+    });
+  };
+
+  const sentenceHasHardAnchor = (sentence: string) => {
+    for (const pattern of hardAnchorPatterns) {
+      pattern.lastIndex = 0;
+      if (pattern.test(sentence)) return true;
+    }
+    return terminology.some((term) => term.length >= 2 && normalize(sentence).includes(normalize(term)));
+  };
+
+  type Unit = {
+    id: string;
+    paragraph: number;
+    order: number;
+    text: string;
+    words: number;
+    protected: boolean;
+    heading: boolean;
+  };
+
+  const units: Unit[] = [];
+  const paragraphs = candidateText.split(/\n\s*\n/).map((p) => p.trim()).filter(Boolean);
+  let unitSeq = 0;
+
+  for (let p = 0; p < paragraphs.length; p += 1) {
+    const paragraph = paragraphs[p];
+    const paragraphWords = countWords(paragraph);
+    const heading = paragraphWords <= 16 && !/[.!?]$/.test(paragraph);
+    const parts = heading
+      ? [paragraph]
+      : paragraph.split(/(?<=[.!?])\s+(?=[A-ZÁÉÍÓÚÑÜ¿¡0-9“"(])/u).map((s) => s.trim()).filter(Boolean);
+
+    for (let s = 0; s < parts.length; s += 1) {
+      unitSeq += 1;
+      const text = parts[s];
+      units.push({
+        id: `S${String(unitSeq).padStart(3, "0")}`,
+        paragraph: p,
+        order: s,
+        text,
+        words: countWords(text),
+        heading,
+        protected: heading || sentenceHasHardAnchor(text) || sentenceHasSemanticFact(text),
+      });
+    }
+  }
 
   let totalInputTokens = 0;
   let totalOutputTokens = 0;
   let totalTokens = 0;
   let calls = 0;
+  const modelsUsed: string[] = [];
 
-  let lastWordCount = 0;
-  let lastText = "";
+  const generationConfig = (model: string, maxOutputTokens: number) => {
+    const isGemini3 = /^gemini-3(?:\.|[-])/i.test(model);
+    const isGemini25 = /^gemini-2\.5(?:[-]|$)/i.test(model);
+    const thinkingConfig = isGemini3
+      ? { thinkingLevel: "LOW" }
+      : isGemini25
+        ? { thinkingBudget: 768 }
+        : undefined;
+    return {
+      systemInstruction:
+        "Eres PRUNE_RANKER V5.8 de Genelibros. No reescribes prosa. " +
+        "Solo ordenas IDs de oraciones redundantes que pueden eliminarse conservando rigor, causalidad, evidencia, continuidad y voz. " +
+        "Nunca selecciones información factual necesaria, definiciones técnicas, mecanismos causales, leyes, cifras, atribuciones ni conclusiones imprescindibles.",
+      temperature: isGemini3 ? 1.0 : 0.1,
+      maxOutputTokens,
+      ...(thinkingConfig ? { thinkingConfig } : {}),
+    } as unknown;
+  };
 
-  const maxAttempts = 2;
-
-  for (
-    let attempt = 1;
-    attempt <= maxAttempts;
-    attempt++
-  ) {
-    const previousFailure =
-      attempt > 1
-        ? `
-ATENCIÓN — EL INTENTO ANTERIOR FALLÓ.
-
-La respuesta anterior tuvo ${lastWordCount} palabras
-y por tanto NO era un capítulo completo.
-
-NO resumas.
-NO contestes con instrucciones.
-NO devuelvas un fragmento.
-NO expliques qué cambios harías.
-
-Debes volver a trabajar DESDE EL CANDIDATO COMPLETO ORIGINAL
-que aparece más abajo.
-`
-        : "";
-
+  const callModel = async (args: { model: string; prompt: string; maxOutputTokens: number }) => {
     const response = await aiClient().models.generateContent({
-      model,
-
-      contents: [
-        {
-          role: "user",
-
-          parts: [
-            {
-              text: `
-CAPÍTULO:
-${input.title}
-
-OBJETIVO CENTRAL:
-Entrega una versión editorialmente reparada del CAPÍTULO COMPLETO.
-
-OBJETIVO DE LONGITUD:
-${targetWords} palabras.
-
-RANGO DURO OBLIGATORIO:
-${minWords}-${maxWords} palabras.
-
-RANGO PREFERIDO:
-${preferredMin}-${preferredMax} palabras.
-
-${previousFailure}
-
-QUALITY REPORT:
-${JSON.stringify(input.quality)}
-
-CANDIDATO COMPLETO QUE DEBES EDITAR:
-<<<BEGIN_FULL_CANDIDATE>>>
-${input.candidate.content.slice(0, 75000)}
-<<<END_FULL_CANDIDATE>>>
-
-TAREA:
-
-Repara EXCLUSIVAMENTE los defectos señalados
-en QUALITY REPORT.
-
-REGLA CRÍTICA:
-
-Tu respuesta debe seguir siendo el CAPÍTULO COMPLETO.
-
-No estás escribiendo:
-
-- un resumen;
-- una sinopsis;
-- un diagnóstico;
-- un plan;
-- una lista de cambios;
-- un fragmento;
-- una muestra;
-- una explicación editorial.
-
-Estás editando el documento completo existente.
-
-Si el defecto incluye WORD_COUNT y el candidato
-es demasiado largo:
-
-1. comprime editorialmente;
-2. elimina redundancia;
-3. fusiona reiteraciones;
-4. reduce explicaciones innecesariamente extensas;
-5. conserva la progresión argumental;
-6. conserva la arquitectura narrativa;
-7. conserva tesis y conclusiones necesarias;
-8. conserva evidencia sustantiva.
-
-PROHIBIDO PARA REDUCIR LONGITUD:
-
-- eliminar hechos esenciales;
-- eliminar cifras necesarias;
-- eliminar atribuciones;
-- eliminar procedencia;
-- eliminar reservas o cautelas factuales;
-- transformar afirmaciones atribuidas
-  en afirmaciones factuales directas;
-- inventar hechos;
-- inventar fuentes;
-- añadir relleno.
-
-CONTROL DE SALIDA:
-
-Antes de responder, comprueba internamente
-que el capítulo completo quede entre
-${minWords} y ${maxWords} palabras.
-
-Apunta preferiblemente a
-${preferredMin}-${preferredMax} palabras.
-
-Devuelve EXCLUSIVAMENTE
-el capítulo completo reparado.
-
-No devuelvas JSON.
-No uses fences de código.
-No escribas comentarios editoriales.
-No escribas "versión reparada".
-No escribas "a continuación".
-No escribas una explicación previa.
-No escribas una explicación posterior.
-
-La primera palabra de tu respuesta
-debe pertenecer directamente al capítulo.
-`
-            }
-          ]
-        }
-      ],
-
-      config: {
-        systemInstruction:
-          "Eres COMPRESS_REPAIR_EDITOR V5.2 de Genelibros. " +
-          "Editas documentos completos, nunca produces resúmenes ni comentarios. " +
-          "Debes conservar literalmente cuando corresponda atribuciones, " +
-          "procedencia, reservas, cifras y relaciones factuales certificadas. " +
-          "Tu salida es siempre el capítulo completo reparado como texto plano.",
-
-        temperature: 0.1,
-
-        maxOutputTokens: Math.min(
-          16000,
-          Math.max(
-            8000,
-            Math.ceil(targetWords * 3.2)
-          )
-        )
-      }
+      model: args.model,
+      contents: [{ role: "user", parts: [{ text: args.prompt }] }],
+      config: generationConfig(args.model, args.maxOutputTokens),
     });
-
     calls += 1;
-
-    const rawText =
-      typeof (response as any)?.text === "function"
-        ? clean((response as any).text())
-        : clean((response as any)?.text);
-
-    const u: AnyRow =
-      (response as any)?.usageMetadata ||
-      (response as any)?.usage ||
-      {};
-
-    const inputTokens =
-      Number(
-        u.promptTokenCount ||
-        u.inputTokens ||
-        0
-      ) || 0;
-
-    const outputTokens =
-      Number(
-        u.candidatesTokenCount ||
-        u.outputTokens ||
-        0
-      ) || 0;
-
-    const callTotalTokens =
-      Number(
-        u.totalTokenCount ||
-        u.totalTokens ||
-        inputTokens + outputTokens
-      ) || 0;
-
+    modelsUsed.push(args.model);
+    const u: AnyRow = (response as any)?.usageMetadata || (response as any)?.usage || {};
+    const inputTokens = Number(u.promptTokenCount || u.inputTokens || 0) || 0;
+    const outputTokens = Number(u.candidatesTokenCount || u.outputTokens || 0) || 0;
+    const callTotalTokens = Number(u.totalTokenCount || u.totalTokens || inputTokens + outputTokens) || 0;
     totalInputTokens += inputTokens;
     totalOutputTokens += outputTokens;
     totalTokens += callTotalTokens;
+    const text = sanitizeOutput(clean((response as any)?.text));
+    if (!text) throw new Error("Deep Work V5.8: el ranker devolvió salida vacía.");
+    return text;
+  };
 
-    if (!rawText) {
-      lastText = "";
-      lastWordCount = 0;
-      continue;
+  const makeDraft = (content: string, rationale: string) => ({
+    draft: {
+      label: "REPAIR",
+      content: sanitizeOutput(content),
+      rationale,
+      strengths: [],
+      risks: [],
+    } as DeepDraft,
+    usage: { inputTokens: totalInputTokens, outputTokens: totalOutputTokens, totalTokens, calls },
+    model: modelsUsed[modelsUsed.length - 1] || deepModel,
+  });
+
+  const compose = (removed: Set<string>) => {
+    const grouped = new Map<number, Unit[]>();
+    for (const unit of units) {
+      if (removed.has(unit.id)) continue;
+      if (!grouped.has(unit.paragraph)) grouped.set(unit.paragraph, []);
+      grouped.get(unit.paragraph)!.push(unit);
+    }
+    return Array.from(grouped.keys())
+      .sort((a, b) => a - b)
+      .map((p) => grouped.get(p)!.sort((a, b) => a.order - b.order).map((u) => u.text).join(" ").trim())
+      .filter(Boolean)
+      .join("\n\n")
+      .trim();
+  };
+
+  const parseIds = (raw: string) => {
+    const normalized = raw.trim();
+    let ids: string[] = [];
+    try {
+      const first = normalized.indexOf("[");
+      const last = normalized.lastIndexOf("]");
+      if (first >= 0 && last > first) {
+        const parsed = JSON.parse(normalized.slice(first, last + 1));
+        if (Array.isArray(parsed)) ids = parsed.map((x) => String(x).toUpperCase());
+      }
+    } catch {}
+    if (!ids.length) ids = normalized.match(/S\d{3}/gi)?.map((x) => x.toUpperCase()) || [];
+    return Array.from(new Set(ids));
+  };
+
+  // CASO A: candidato demasiado largo. No se reescribe; se poda determinísticamente.
+  if (candidateWords > maxWords) {
+    const removable = units.filter((unit) => !unit.protected && unit.words >= 4);
+    const protectedWords = units.filter((unit) => unit.protected).reduce((sum, unit) => sum + unit.words, 0);
+    if (protectedWords > maxWords) {
+      throw new Error(`Deep Work V5.8: las unidades protegidas suman ${protectedWords} palabras y exceden el máximo ${maxWords}; requiere estrategia semántica, no poda.`);
     }
 
-    lastText = rawText;
-    lastWordCount = countWords(rawText);
+    const removalNeeded = Math.max(0, candidateWords - targetWords);
+    const rankPrompt = `
+CAPÍTULO: ${input.title}
+PALABRAS ACTUALES: ${candidateWords}
+OBJETIVO FINAL: ${targetWords}; RANGO DURO: ${minWords}-${maxWords}; RANGO PREFERIDO: ${preferredMin}-${preferredMax}.
+NECESITAMOS ELIMINAR APROXIMADAMENTE ${removalNeeded} PALABRAS.
 
-    if (
-      lastWordCount >= minWords &&
-      lastWordCount <= maxWords
-    ) {
-      const draft: DeepDraft = {
-        label: "REPAIR",
-        content: rawText,
-        rationale:
-          `V5.2 deterministic full-document repair; ` +
-          `attempt=${attempt}; words=${lastWordCount}`,
-        strengths: [],
-        risks: []
-      };
+QUALITY_REPORT:
+${qualityRepair}
 
-      return {
-        draft,
+Estas son ÚNICAMENTE las oraciones que el código determinó como removibles. Las frases con anclas factuales/técnicas ya fueron excluidas y no están disponibles para borrar.
+Devuelve un array JSON con TODOS los IDs removibles ordenados desde el más prescindible/redundante hasta el menos prescindible.
+No devuelvas prosa, explicación ni texto reescrito. Solo IDs, por ejemplo: ["S014","S027","S031"].
+Prioriza: repetición, retórica genérica, adjetivación, transiciones infladas, duplicación de una idea ya explicada.
+Penaliza fuertemente la eliminación de: causalidad, definiciones, ejemplos necesarios, secuencia de ciclos, contraste analítico, conclusión de una sección.
 
-        usage: {
-          inputTokens: totalInputTokens,
-          outputTokens: totalOutputTokens,
-          totalTokens,
-          calls
-        },
+ORACIONES REMOVIBLES:
+${removable.map((u) => `${u.id} (${u.words}w): ${u.text}`).join("\n")}
+`;
 
-        model
-      };
+    const rankedRaw = await callModel({
+      model: primaryModel,
+      prompt: rankPrompt,
+      maxOutputTokens: 2600,
+    });
+    const rankedIds = parseIds(rankedRaw);
+    const removableMap = new Map(removable.map((u) => [u.id, u]));
+    const safeRank = rankedIds.filter((id) => removableMap.has(id));
+
+    // Si el modelo omitió IDs, se anexan los restantes al final. El modelo decide prioridad;
+    // el código decide cuántos borrar y nunca permite caer por debajo del mínimo.
+    for (const unit of removable) {
+      if (!safeRank.includes(unit.id)) safeRank.push(unit.id);
     }
-  }
 
-  if (!lastText) {
-    throw new Error(
-      `Deep Work V5.2: reparación vacía después de ${maxAttempts} intentos.`
+    const removed = new Set<string>();
+    let currentWords = candidateWords;
+    for (const id of safeRank) {
+      const unit = removableMap.get(id);
+      if (!unit) continue;
+      const after = currentWords - unit.words;
+      if (after < preferredMin) continue;
+      removed.add(id);
+      currentWords = after;
+      if (currentWords <= preferredMax) break;
+    }
+
+    let pruned = compose(removed);
+    let prunedWords = countWords(pruned);
+
+    // CREDIT_GUARD_V2_DETERMINISTIC_SECOND_PRUNE
+    // Si seguimos por encima del máximo, NO compramos otra clasificación.
+    // Recorremos el mismo ranking ya validado permitiendo acercarnos hasta el rango duro.
+    if (prunedWords > maxWords) {
+      for (const id of safeRank) {
+        if (removed.has(id)) continue;
+        const unit = removableMap.get(id);
+        if (!unit) continue;
+        const after = prunedWords - unit.words;
+        if (after < minWords) continue;
+        removed.add(id);
+        pruned = compose(removed);
+        prunedWords = countWords(pruned);
+        if (prunedWords <= maxWords) break;
+      }
+    }
+
+    if (prunedWords < minWords || prunedWords > maxWords) {
+      throw new Error(`Deep Work V5.8: poda no alcanzó rango final; source=${candidateWords}; final=${prunedWords}; requerido=${minWords}-${maxWords}; protected=${units.filter((u) => u.protected).length}/${units.length}; removed=${removed.size}.`);
+    }
+
+    return makeDraft(
+      pruned,
+      `V5.8 deterministic sentence pruning; source=${candidateWords}; final=${prunedWords}; removed=${removed.size}; protected=${units.filter((u) => u.protected).length}/${units.length}`
     );
   }
 
-  throw new Error(
-    `Deep Work V5.2: reparación fuera de rango después de ` +
-    `${maxAttempts} intentos ` +
-    `(${lastWordCount}; requerido ${minWords}-${maxWords}); ` +
-    `model=${model}; ` +
-    `preview=${JSON.stringify(lastText.slice(0, 900))}`
+  // CASO B: ya está en rango. Aquí sí hay defectos editoriales reales de QUALITY.
+  // Una reparación de calidad puede reescribir, pero su salida solo se acepta si conserva
+  // todas las anclas duras presentes y permanece en el rango del job.
+  const anchorStrings: string[] = [];
+  for (const pattern of hardAnchorPatterns) {
+    pattern.lastIndex = 0;
+    for (const match of candidateText.matchAll(pattern)) anchorStrings.push(clean(match[0]));
+  }
+  for (const term of terminology) {
+    if (normalize(candidateText).includes(normalize(term))) anchorStrings.push(term);
+  }
+  const uniqueAnchors = Array.from(new Map(anchorStrings.map((a) => [normalize(a), a])).values());
+
+  const repairRaw = await callModel({
+    model: deepModel,
+    maxOutputTokens: Math.max(8000, Math.ceil(targetWords * 3.0)),
+    prompt: `
+CAPÍTULO: ${input.title}
+PALABRAS ACTUALES: ${candidateWords}
+OBJETIVO: ${targetWords}; RANGO DURO: ${minWords}-${maxWords}.
+
+QUALITY_REPORT A CORREGIR:
+${qualityRepair}
+
+HECHOS A PRESERVAR:
+${JSON.stringify(factsToPreserve)}
+TERMINOLOGÍA:
+${JSON.stringify(terminology)}
+ANCLAS LITERALES PRESENTES QUE NO PUEDEN DESAPARECER:
+${JSON.stringify(uniqueAnchors)}
+
+Haz una reparación editorial QUIRÚRGICA, no un resumen ni una reescritura desde cero. Conserva estructura, evidencia, unidades, atribuciones y causalidad; corrige únicamente lo señalado por QUALITY. Devuelve exclusivamente el capítulo completo y terminado dentro del rango.
+
+CANDIDATO:
+${candidateText}
+`,
+  });
+
+  const repaired = sanitizeOutput(repairRaw);
+  const repairedWords = countWords(repaired);
+  const repairedNorm = normalize(repaired);
+  const missing = uniqueAnchors.filter((anchor) => !repairedNorm.includes(normalize(anchor)));
+  if (repairedWords < minWords || repairedWords > maxWords) {
+    throw new Error(`Deep Work V5.8: reparación QUALITY fuera de rango (${repairedWords}; requerido ${minWords}-${maxWords}).`);
+  }
+  if (missing.length) {
+    throw new Error(`Deep Work V5.8: reparación QUALITY perdió anclas: ${JSON.stringify(missing.slice(0, 12))}`);
+  }
+
+  return makeDraft(
+    repaired,
+    `V5.8 surgical quality repair; source=${candidateWords}; final=${repairedWords}; anchors=${uniqueAnchors.length}`
   );
 }
+
 export async function deepQualityStep(input: {
   depth: DeepWorkDepth;
   title: string;
@@ -817,6 +1000,8 @@ SOURCE ORIGINAL:
 ${input.sourceContent.slice(0, 50000)}
 CONTEXT:
 ${JSON.stringify(input.context || {})}
+CANDIDATE_WORD_COUNT_VERIFICADO: ${clean(input.candidate.content).split(/\s+/).filter(Boolean).length}
+REGLA DE LONGITUD: no estimes ni recalcules la longitud; usa exclusivamente CANDIDATE_WORD_COUNT_VERIFICADO. No penalices longitud si ese conteo está dentro del rango exigido por el job.
 CANDIDATE:
 ${input.candidate.content.slice(0, 85000)}
 
@@ -859,7 +1044,14 @@ Devuelve JSON:
 export function deepModePolicy(depth: DeepWorkDepth) {
   if (depth === "FAST") return { draftCount: 1, maxRepairAttempts: 0, threshold: 8.6, useContext: false, useCouncil: false };
   if (depth === "DEEP") return { draftCount: 2, maxRepairAttempts: 1, threshold: 9.0, useContext: true, useCouncil: true };
-  if (depth === "SUPREME") return { draftCount: 3, maxRepairAttempts: 2, threshold: 9.3, useContext: true, useCouncil: true };
+  if (depth === "SUPREME") {
+    const creditGuardEnabled = !["0", "false", "off"].includes(
+      clean(process.env.DEEP_CREDIT_GUARD || "1").toLowerCase()
+    );
+    return creditGuardEnabled
+      ? { draftCount: 2, maxRepairAttempts: 1, threshold: 9.3, useContext: true, useCouncil: true }
+      : { draftCount: 3, maxRepairAttempts: 2, threshold: 9.3, useContext: true, useCouncil: true };
+  }
   return { draftCount: 3, maxRepairAttempts: 3, threshold: 9.5, useContext: true, useCouncil: true };
 }
 

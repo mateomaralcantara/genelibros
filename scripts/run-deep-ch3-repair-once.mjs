@@ -28,12 +28,6 @@ console.log("[Genelibros] No repite Research, PLAN, CONTEXT, drafts, Critic ni S
 console.log("[Genelibros] Máximo adicional: 2 llamadas LLM = 1 DIRECT REPAIR + 1 QUALITY.");
 console.log("[Genelibros] repairStep queda fuera del flujo; sin segunda reparación automática.\n");
 
-runNode("scripts/patch-deep-work-v58.mjs");
-runNode("scripts/patch-deep-work-credit-guard.mjs");
-runNode("scripts/patch-deep-work-model-compat.mjs");
-runNode("scripts/patch-deep-work-json-sanitizer.mjs");
-runNode("scripts/patch-deep-work-longform-text.mjs");
-runNode("scripts/patch-deep-work-research-override.mjs");
 runNode("scripts/deep-work-json-sanitizer-tests.mjs");
 runNode("scripts/deep-work-longform-text-tests.mjs");
 runNode("scripts/deep-work-credit-guard-tests.mjs");

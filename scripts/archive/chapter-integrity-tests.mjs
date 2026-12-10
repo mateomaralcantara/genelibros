@@ -23,12 +23,12 @@ assert.match(master(merged,'Mi libro'),/## Capítulo 1: La escuela/);
 assert.equal(normalize({outline_12:[{chapter_number:1,chapter_title:'',title:'La escuela'}]}).outline_12[0].chapter_title,'La escuela');
 const project={id:'test',title:'Mi libro',state:original};
 assert.throws(()=>apply({ok:true,project_state_updated:{chapters:[{chapter_number:2,text:'Texto del capítulo equivocado.'}]}},project,{action:'GENERATE_CHAPTER',chapterNum:1}),/no devolvió contenido/);
-const source=fs.readFileSync('api/composer.ts','utf8').replace('"../src/lib/editor"',JSON.stringify(editorUrl)).replace("import { GoogleGenAI } from '@google/genai';",'const GoogleGenAI = class {};');
+const source=fs.readFileSync('api/composer.ts','utf8').replace('"../src/lib/editor"',JSON.stringify(editorUrl)).replace("import { GoogleGenAI } from '@google/genai';",'const GoogleGenAI = class {};').replace(/import \{[^}]*\} from '\.\.\/src\/server\/request-auth';/,'const requireUserOrWorker = async () => ({ kind: "worker" });').replace(/import \{[^}]*\} from '\.\.\/src\/server\/rate-limit';/,'const applyRetryAfter = () => {}; const enforceQuota = async () => {}; class QuotaExceededError extends Error {}');
 const {buildProductionPlainPrompt}=await import(moduleUrl(source));
 const prompt=buildProductionPlainPrompt({action:'GENERATE_CHAPTER',chapter_number:1,target_length_words:2200},{...original,research_context:'FUENTE_APORTADA',outline_12:[{chapter_number:1,chapter_title:'La escuela',subheads_h2:['APARTADO_OBLIGATORIO'],required_facts:['HECHO_POR_VERIFICAR']}],continuity_pack:{canon:'CONTINUIDAD_OBLIGATORIA'}});
 for(const part of [original.book_topic,'FUENTE_APORTADA','APARTADO_OBLIGATORIO','HECHO_POR_VERIFICAR','CONTINUIDAD_OBLIGATORIA']) assert.ok(prompt.includes(part),part);
 console.log('PASS: títulos, normalización, merge parcial, encargo original, documento maestro, rechazo de capítulo incorrecto y contexto de producción.');
-const geminiSource = fs.readFileSync('src/lib/gemini.ts', 'utf8').replace('from "./editor"', `from ${JSON.stringify(editorUrl)}`);
+const geminiSource = fs.readFileSync('src/lib/gemini.ts', 'utf8').replace('from "./editor"', `from ${JSON.stringify(editorUrl)}`).replace('import { authHeaders } from "./supabase";','const authHeaders = async () => ({});');
 const {parseComposerHttpResponse} = await import(moduleUrl(geminiSource));
 assert.throws(()=>parseComposerHttpResponse('A server error has occurred\nFUNCTION_INVOCATION_FAILED',500),/función de generación no pudo iniciarse/);
 assert.throws(()=>parseComposerHttpResponse('<html>Gateway timeout</html>',504),/HTTP 504/);
@@ -36,7 +36,7 @@ assert.throws(()=>parseComposerHttpResponse('{"error":"Quota exhausted"}',429),/
 assert.equal(parseComposerHttpResponse('{"ok":true,"dashboard":{},"project_state_updated":{},"master_document":{}}',200).ok,true);
 // Import the real server module under native ESM: frontend builds cannot detect this failure.
 const runtimePath = new URL('../api/composer-runtime-check.mjs', import.meta.url);
-fs.writeFileSync(runtimePath,ts.transpileModule(fs.readFileSync('api/composer.ts','utf8'),{compilerOptions:{module:ts.ModuleKind.ESNext,target:ts.ScriptTarget.ES2022}}).outputText);
+fs.writeFileSync(runtimePath,ts.transpileModule(fs.readFileSync('api/composer.ts','utf8').replace(/import \{[^}]*\} from '\.\.\/src\/server\/request-auth';/,'const requireUserOrWorker = async () => ({ kind: "worker" });').replace(/import \{[^}]*\} from '\.\.\/src\/server\/rate-limit';/,'const applyRetryAfter = () => {}; const enforceQuota = async () => {}; class QuotaExceededError extends Error {}'),{compilerOptions:{module:ts.ModuleKind.ESNext,target:ts.ScriptTarget.ES2022}}).outputText);
 try {
   const {default: handler} = await import(runtimePath.href);
   let code; let body;

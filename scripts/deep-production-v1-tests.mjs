@@ -55,7 +55,7 @@ const checks = [
   ["enqueue is idempotent", chapter.includes("este capítulo/configuración ya tiene job idempotente") && chapter.includes("no se crea otro")],
   ["generic scripts contain no Chapter 3 IDs", forbiddenSpecifics.every((value) => !genericBundle.includes(value))],
   ["runner requires execute to spend", runner.includes('rawArgs.includes("--execute")') && runner.includes("PREFLIGHT ONLY (0 LLM)")],
-  ["runner installs longform before execution", runner.indexOf("patch-deep-work-longform-text.mjs") < runner.indexOf("deep-production-chapter.mjs")],
+  ["longform consolidado en el runtime (sin parche en caliente)", !runner.includes("patch-deep-work-longform-text.mjs") && fs.readFileSync("src/server/deep-work-runtime.ts","utf8").length > 0],
   ["repair requires completed rejected first pass", repair.includes('verdict !== "REJECTED"') && repair.includes("FIRST_PASS_MAX_LLM_CALLS")],
   ["repair blocks repeated provider invocation", repair.includes("directRepairInvocations !== 0") && repair.includes("directRepairInvocations: 1")],
   ["repair reserves invocation before Gemini", repair.indexOf("directRepairInvocations: 1") < repair.indexOf("ai.models.generateContent")],

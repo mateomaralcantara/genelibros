@@ -39,7 +39,7 @@ function matchesSecret(got: string, ...envNames: string[]): boolean {
   });
 }
 
-export async function requireUserOrWorker(req: any): Promise<RequestPrincipal> {
+export async function requireUserOrWorker(req: unknown): Promise<RequestPrincipal> {
   if (matchesSecret(header(req, "x-worker-secret"), "OS4_WORKER_SECRET", "REFINERY_WORKER_SECRET", "DEEP_WORKER_SECRET")) {
     return { kind: "worker" };
   }

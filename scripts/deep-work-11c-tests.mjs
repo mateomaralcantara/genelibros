@@ -45,7 +45,7 @@ test("Runtime implementa REPAIR_AGENT", runtime.includes("repairStep"));
 test("Runtime implementa DEEP_QUALITY_JUDGE", runtime.includes("deepQualityStep"));
 test("Runtime define FAST/DEEP/SUPREME/ULTRA", ["FAST","DEEP","SUPREME","ULTRA"].every(x => runtime.includes(`depth === "${x}"`) || runtime.includes(`return { draftCount`)));
 test("Runtime prohíbe inventar fuentes", runtime.includes("No inventes fuentes"));
-test("Runtime bloquea claims factuales nuevos", runtime.includes("No añadas claims factuales nuevos"));
+test("Runtime bloquea claims factuales nuevos", runtime.includes("No inventes fuentes, estadísticas, fechas, nombres, citas ni hechos"));
 test("Runtime parser JSON balanceado", runtime.includes("jsonCandidate") && runtime.includes("depth === 0"));
 test("Worker usa secreto server-side", worker.includes("DEEP_WORKER_SECRET") && !worker.includes("VITE_GEMINI_API_KEY"));
 test("Worker procesa INIT", worker.includes('step === "INIT"'));

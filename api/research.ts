@@ -259,7 +259,7 @@ export default async function handler(req: any, res: any) {
             }
           : null,
     });
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error("[research] failed", error);
     return res.status(500).json({
       ok: false,

@@ -375,7 +375,7 @@ function extractObject(text: string): string | null {
   return null;
 }
 
-function parseJson(text: string): any {
+function parseJson(text: string): unknown {
   const clean = cleanJsonText(text);
   try {
     return JSON.parse(clean);
@@ -392,7 +392,7 @@ function getBearer(req: any): string {
   return m?.[1] || "";
 }
 
-async function authenticate(req: any) {
+async function authenticate(req: unknown) {
   const url =
     process.env.SUPABASE_URL ||
     process.env.VITE_SUPABASE_URL;

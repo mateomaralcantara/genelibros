@@ -23,7 +23,7 @@ async function readBody(req: any): Promise<any> {
   const raw = Buffer.concat(chunks).toString("utf8").trim();
   return raw ? JSON.parse(raw) : {};
 }
-async function authenticate(req: any) {
+async function authenticate(req: unknown) {
   const url = envUrl();
   const anon = anonKey();
   if (!url || !anon) throw Object.assign(new Error("Faltan SUPABASE_URL/SUPABASE_ANON_KEY."), { statusCode: 500 });

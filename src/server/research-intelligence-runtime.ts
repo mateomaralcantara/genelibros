@@ -2,6 +2,11 @@ import { GoogleGenAI } from "@google/genai";
 import crypto from "node:crypto";
 import dns from "node:dns/promises";
 import net from "node:net";
+import {
+  detectResearchDocumentKind,
+  extractResearchDocumentText,
+  researchDocumentLimits,
+} from "./research-document-ingestion.js";
 import type {
   ResearchClaim,
   ResearchContradiction,
@@ -14,326 +19,24 @@ import type {
   ResearchUsage,
   SourceClass,
 } from "../lib/research-intelligence/types.js";
+import { fetchPublicText } from "./research-net.js";
+import type { AnyRow } from "./research-core.js";
+import { MODEL, clean, makeId, stableGapFingerprint, researchSourceAuthorityKey, calculateResolverDerivations, usageOf, addUsage, ai, parseJson } from "./research-core.js";
+export { addUsage } from "./research-core.js";
 
-type AnyRow = Record<string, any>;
-const MODEL = process.env.RESEARCH_DEEP_MODEL || process.env.REFINERY_DEEP_MODEL || process.env.OS4_DEEP_MODEL || "gemini-3.6-flash";
-const MAX_EXTRACT_CHARS = 14000;
-const MAX_FETCH_BYTES = 2_000_000;
-const FETCH_TIMEOUT_MS = 15000;
-const MAX_REDIRECTS = 3;
-
-const clean = (v: unknown) => typeof v === "string" ? v.trim() : "";
-const makeId = (prefix: string, seed: string) => `${prefix}_${crypto.createHash("sha256").update(seed).digest("hex").slice(0, 16)}`;
-
-
-/**
- * ============================================================
- * 11D.5 — CRITICAL EVIDENCE RESOLVER
- * ============================================================
- */
-
-function normalizeGapFingerprintText(value: unknown) {
-  const stop = new Set([
-    "the","and","for","with","from","that",
-    "de","del","la","las","el","los","y",
-    "para","por","con","que","una","uno",
-    "missing","lack","required","requires"
-  ]);
-
-  return Array.from(
-    new Set(
-      String(value || "")
-        .normalize("NFKD")
-        .replace(/[\u0300-\u036f]/g, "")
-        .toLowerCase()
-        .replace(/[^a-z0-9]+/g, " ")
-        .trim()
-        .split(/\s+/g)
-        .filter(
-          token =>
-            token.length > 2 &&
-            !stop.has(token)
-        )
-    )
-  )
-    .sort()
-    .join("|");
-}
-
-function stableGapFingerprint(value: unknown) {
-  const normalized =
-    normalizeGapFingerprintText(value);
-
-  return makeId(
-    "gapfp",
-    normalized ||
-      clean(value) ||
-      "unknown-gap"
-  );
-}
-
-function researchSourceAuthorityKey(source: any) {
-  const raw =
-    clean(source?.url);
-
-  if (!raw) {
-    return String(
-      source?.id || "unknown"
-    );
-  }
-
-  try {
-    const url =
-      new URL(raw);
-
-    return url.hostname
-      .toLowerCase()
-      .replace(/^www\./, "");
-  }
-  catch {
-    return raw.toLowerCase();
-  }
-}
-
-function evidenceContainsNumber(
-  evidence: any,
-  value: number
-) {
-  if (!Number.isFinite(value)) {
-    return false;
-  }
-
-  const text =
-    String(evidence?.evidence || "")
-      .replace(/\s+/g, " ");
-
-  const variants = [
-    String(value),
-    value.toFixed(1),
-    value.toFixed(2),
-    value.toFixed(3)
-  ];
-
-  return variants.some(
-    variant =>
-      text.includes(variant)
-  );
-}
-
-function calculateResolverDerivations(
-  proposals: any[],
-  evidence: any[]
-) {
-  const evidenceMap =
-    new Map(
-      (evidence || []).map(
-        item => [
-          String(item?.id || ""),
-          item
-        ]
-      )
-    );
-
-  const calculations: any[] = [];
-
-  for (
-    const proposal of
-    Array.isArray(proposals)
-      ? proposals
-      : []
-  ) {
-    const operation =
-      clean(proposal?.operation)
-        .toUpperCase();
-
-    if (
-      ![
-        "RATIO_PERCENT",
-        "SUM",
-        "DIFFERENCE"
-      ].includes(operation)
-    ) {
-      continue;
-    }
-
-    const leftValue =
-      Number(proposal?.left?.value);
-
-    const rightValue =
-      Number(proposal?.right?.value);
-
-    const leftEvidenceId =
-      clean(proposal?.left?.evidenceId);
-
-    const rightEvidenceId =
-      clean(proposal?.right?.evidenceId);
-
-    const leftEvidence =
-      evidenceMap.get(leftEvidenceId);
-
-    const rightEvidence =
-      evidenceMap.get(rightEvidenceId);
-
-    if (
-      !leftEvidence ||
-      !rightEvidence ||
-      !Number.isFinite(leftValue) ||
-      !Number.isFinite(rightValue)
-    ) {
-      continue;
-    }
-
-    if (
-      !evidenceContainsNumber(
-        leftEvidence,
-        leftValue
-      ) ||
-      !evidenceContainsNumber(
-        rightEvidence,
-        rightValue
-      )
-    ) {
-      continue;
-    }
-
-    let result: number | null = null;
-
-    if (operation === "RATIO_PERCENT") {
-      if (rightValue === 0) continue;
-
-      result =
-        (leftValue / rightValue) * 100;
-    }
-
-    if (operation === "SUM") {
-      result =
-        leftValue + rightValue;
-    }
-
-    if (operation === "DIFFERENCE") {
-      result =
-        leftValue - rightValue;
-    }
-
-    if (
-      result === null ||
-      !Number.isFinite(result)
-    ) {
-      continue;
-    }
-
-    calculations.push({
-      id: makeId(
-        "calc",
-        [
-          operation,
-          leftEvidenceId,
-          rightEvidenceId,
-          leftValue,
-          rightValue
-        ].join(":")
-      ),
-
-      type:
-        "DERIVED_OFFICIAL_CALCULATION",
-
-      operation,
-
-      left: {
-        value: leftValue,
-        evidenceId: leftEvidenceId
-      },
-
-      right: {
-        value: rightValue,
-        evidenceId: rightEvidenceId
-      },
-
-      result:
-        Number(result.toFixed(6)),
-
-      expectedUnit:
-        clean(proposal?.expectedUnit) ||
-        (
-          operation === "RATIO_PERCENT"
-            ? "%"
-            : null
-        ),
-
-      note:
-        clean(proposal?.note)
-    });
-  }
-
-  return calculations;
-}
-
-function usageOf(response: AnyRow): ResearchUsage {
-  const u = response?.usageMetadata || {};
-  return {
-    calls: 1,
-    inputTokens: Number(u.promptTokenCount || 0),
-    outputTokens: Number(u.candidatesTokenCount || 0),
-    totalTokens: Number(u.totalTokenCount || 0),
-  };
-}
-
-export function addUsage(a?: ResearchUsage, b?: ResearchUsage): ResearchUsage {
-  return {
-    calls: Number(a?.calls || 0) + Number(b?.calls || 0),
-    inputTokens: Number(a?.inputTokens || 0) + Number(b?.inputTokens || 0),
-    outputTokens: Number(a?.outputTokens || 0) + Number(b?.outputTokens || 0),
-    totalTokens: Number(a?.totalTokens || 0) + Number(b?.totalTokens || 0),
-  };
-}
-
-function ai() {
-  const key = process.env.GEMINI_API_KEY;
-  if (!key) throw new Error("Falta GEMINI_API_KEY server-side.");
-  return new GoogleGenAI({ apiKey: key });
-}
-
-function balancedJson(text: string) {
-  const raw = clean(text).replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/i, "");
-  const positions = [raw.indexOf("{"), raw.indexOf("[")].filter((x) => x >= 0).sort((a, b) => a - b);
-  if (!positions.length) return raw;
-  const start = positions[0];
-  const opener = raw[start];
-  const closer = opener === "{" ? "}" : "]";
-  let depth = 0, inString = false, escaped = false;
-  for (let i = start; i < raw.length; i += 1) {
-    const c = raw[i];
-    if (inString) {
-      if (escaped) escaped = false;
-      else if (c === "\\") escaped = true;
-      else if (c === '"') inString = false;
-      continue;
-    }
-    if (c === '"') { inString = true; continue; }
-    if (c === opener) depth += 1;
-    if (c === closer) depth -= 1;
-    if (depth === 0) return raw.slice(start, i + 1);
-  }
-  return raw.slice(start);
-}
-
-function parseJson(text: string): AnyRow {
-  const candidate = balancedJson(text);
-  try { return JSON.parse(candidate); }
-  catch (first: any) {
-    const repaired = candidate.replace(/,\s*([}\]])/g, "$1").replace(/\u0000/g, "");
-    try { return JSON.parse(repaired); }
-    catch {
-      throw new Error(`Research Intelligence: respuesta JSON inválida. ${first?.message || first}. Preview: ${repaired.slice(0, 500).replace(/\s+/g, " ")}`);
-    }
-  }
-}
 
 async function generateJson(input: { system: string; prompt: string; temperature?: number; maxOutputTokens?: number }) {
   let maxOutputTokens = Math.max(2048, Number(input.maxOutputTokens || 8192));
   let aggregate: ResearchUsage = { calls: 0, inputTokens: 0, outputTokens: 0, totalTokens: 0 };
   let lastError: unknown;
-  for (let attempt = 1; attempt <= 3; attempt += 1) {
+  const researchCreditGuardEnabled = !["0", "false", "off"].includes(
+    clean(process.env.RESEARCH_CREDIT_GUARD || "1").toLowerCase()
+  );
+  const researchGenerateMaxAttempts = researchCreditGuardEnabled
+    ? Math.max(1, Number(process.env.RESEARCH_GENERATE_MAX_ATTEMPTS || 1))
+    : 3;
+
+  for (let attempt = 1; attempt <= researchGenerateMaxAttempts; attempt += 1) {
     const response = await ai().models.generateContent({
       model: MODEL,
       contents: [{ role: "user", parts: [{ text: input.prompt }] }],
@@ -351,169 +54,11 @@ async function generateJson(input: { system: string; prompt: string; temperature
       lastError = error;
       const finish = clean((response as AnyRow)?.candidates?.[0]?.finishReason).toUpperCase();
       const truncated = finish.includes("MAX_TOKENS") || /unterminated string|unexpected end/i.test(String(error?.message || error));
-      if (!truncated || attempt >= 3 || maxOutputTokens >= 32768) throw error;
+      if (!truncated || attempt >= researchGenerateMaxAttempts || maxOutputTokens >= 32768) throw error;
       maxOutputTokens = Math.min(32768, Math.max(maxOutputTokens + 4096, Math.ceil(maxOutputTokens * 1.7)));
     }
   }
   throw lastError || new Error("Research Intelligence: generación falló.");
-}
-
-function isPrivateIp(ip: string) {
-  if (net.isIPv4(ip)) {
-    const [a,b] = ip.split(".").map(Number);
-    return a === 10 || a === 127 || a === 0 || (a === 169 && b === 254) || (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168) || (a === 100 && b >= 64 && b <= 127);
-  }
-  const n = ip.toLowerCase();
-  return n === "::1" || n === "::" || n.startsWith("fc") || n.startsWith("fd") || n.startsWith("fe80:");
-}
-
-async function assertPublicUrl(value: string) {
-  const url = new URL(value);
-  if (!["http:", "https:"].includes(url.protocol)) throw new Error("Solo http/https.");
-  if (url.username || url.password) throw new Error("URLs con credenciales no permitidas.");
-  const host = url.hostname.toLowerCase();
-  if (host === "localhost" || host.endsWith(".localhost") || host.endsWith(".local") || (net.isIP(host) && isPrivateIp(host))) throw new Error("Host privado/local bloqueado.");
-  const records = await dns.lookup(host, { all: true });
-  if (!records.length || records.some((r) => isPrivateIp(r.address))) throw new Error("Destino DNS privado bloqueado.");
-  return url;
-}
-
-
-async function readResponseTextLimited(
-  response: Response,
-): Promise<string> {
-
-  const contentType = (
-    response.headers.get("content-type") || ""
-  ).toLowerCase();
-
-  const textual =
-    contentType.includes("text/") ||
-    contentType.includes("application/json") ||
-    contentType.includes("application/xml") ||
-    contentType.includes("application/xhtml+xml") ||
-    contentType.includes("application/rss+xml") ||
-    contentType.includes("application/atom+xml");
-
-  if (!textual) {
-    throw new Error(
-      `Tipo de contenido no textual bloqueado: ${contentType || "desconocido"}`
-    );
-  }
-
-  const declaredLength = Number(
-    response.headers.get("content-length") || 0
-  );
-
-  if (
-    Number.isFinite(declaredLength) &&
-    declaredLength > MAX_FETCH_BYTES
-  ) {
-    throw new Error(
-      `Fuente demasiado grande: ${declaredLength} bytes.`
-    );
-  }
-
-  if (!response.body) {
-    throw new Error(
-      "La fuente no contiene cuerpo legible."
-    );
-  }
-
-  const reader = response.body.getReader();
-
-  const chunks: Uint8Array[] = [];
-  let total = 0;
-
-  try {
-
-    while (true) {
-
-      const {
-        done,
-        value
-      } = await reader.read();
-
-      if (done) {
-        break;
-      }
-
-      if (!value) {
-        continue;
-      }
-
-      total += value.byteLength;
-
-      if (total > MAX_FETCH_BYTES) {
-
-        try {
-          await reader.cancel(
-            "GENELIBROS_MAX_FETCH_BYTES"
-          );
-        } catch {}
-
-        throw new Error(
-          `Fuente supera límite seguro de ${MAX_FETCH_BYTES} bytes.`
-        );
-      }
-
-      chunks.push(value);
-    }
-
-  } finally {
-
-    try {
-      reader.releaseLock();
-    } catch {}
-
-  }
-
-  const combined =
-    new Uint8Array(total);
-
-  let offset = 0;
-
-  for (const chunk of chunks) {
-    combined.set(chunk, offset);
-    offset += chunk.byteLength;
-  }
-
-  return new TextDecoder(
-    "utf-8",
-    { fatal: false }
-  ).decode(combined);
-}
-
-async function fetchPublicText(inputUrl: string) {
-  let current = inputUrl;
-  for (let redirect = 0; redirect <= MAX_REDIRECTS; redirect += 1) {
-    const url = await assertPublicUrl(current);
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS);
-    try {
-      const response = await fetch(url, {
-        redirect: "manual",
-        signal: controller.signal,
-        headers: { "user-agent": "GenelibrosResearchBot/1.0", accept: "text/html,text/plain,application/json;q=0.8,*/*;q=0.2" },
-      });
-      if ([301,302,303,307,308].includes(response.status)) {
-        const location = response.headers.get("location");
-        if (!location) throw new Error(`Redirect ${response.status} sin Location.`);
-        current = new URL(location, url).toString();
-        continue;
-      }
-      if (!response.ok) throw new Error(`HTTP ${response.status}`);
-      const length = Number(response.headers.get("content-length") || 0);
-      if (length > 2_000_000) throw new Error("Fuente demasiado grande.");
-      const raw = await readResponseTextLimited(response);
-      const type = response.headers.get("content-type") || "";
-      const text = type.includes("html")
-        ? raw.replace(/<script[\s\S]*?<\/script>/gi," ").replace(/<style[\s\S]*?<\/style>/gi," ").replace(/<noscript[\s\S]*?<\/noscript>/gi," ").replace(/<!--([\s\S]*?)-->/g," ").replace(/<[^>]+>/g," ").replace(/&nbsp;/gi," ").replace(/&amp;/gi,"&").replace(/&quot;/gi,'"').replace(/&#39;/gi,"'").replace(/\s+/g," ").trim()
-        : raw.replace(/\s+/g," ").trim();
-      return { finalUrl: response.url || url.toString(), text: text.slice(0, MAX_EXTRACT_CHARS) };
-    } finally { clearTimeout(timer); }
-  }
-  throw new Error("Demasiados redirects.");
 }
 
 const CLASS_A_DOMAINS = [".gov", ".gov.do", ".edu", ".edu.do", "who.int", "worldbank.org", "imf.org", "oecd.org", "un.org", "europa.eu", "iadb.org", "bancentral.gov.do", "one.gob.do"];
@@ -977,6 +522,7 @@ Return JSON only.
             {
               questionIds: ["Q1"],
               evidence: "string",
+              evidenceType: "SUPPORT|LIMITATION",
               relevanceScore: 0,
               confidenceScore: 0,
               supports: ["string"],
@@ -1020,6 +566,21 @@ Return JSON only.
 
               evidence:
                 clean(e.evidence),
+
+              // RESEARCH_EVIDENCE_SEMANTICS_V2
+              // SUPPORT = material factual que sí responde una pregunta.
+              // LIMITATION = ausencia, insuficiencia o límite de la fuente.
+              evidenceType:
+                ["SUPPORT", "LIMITATION"].includes(clean(e.evidenceType).toUpperCase())
+                  ? clean(e.evidenceType).toUpperCase()
+                  : (
+                      Array.isArray(e.supports) &&
+                      e.supports.map(clean).filter(Boolean).length > 0 &&
+                      Number(e.relevanceScore || 0) >= 3 &&
+                      Number(e.confidenceScore || 0) >= 3
+                    )
+                    ? "SUPPORT"
+                    : "LIMITATION",
 
               relevanceScore:
                 Math.max(
@@ -1091,9 +652,31 @@ Return JSON only.
   };
 }
 
+// RESEARCH_EVIDENCE_SEMANTICS_V2
+function isSupportiveResearchEvidence(item:any){
+  const type=clean(item?.evidenceType).toUpperCase();
+  const supports=Array.isArray(item?.supports)?item.supports.map(clean).filter(Boolean):[];
+  const relevance=Math.max(0,Math.min(10,Number(item?.relevanceScore||0)));
+  const confidence=Math.max(0,Math.min(10,Number(item?.confidenceScore||0)));
+
+  if(type==="LIMITATION")return false;
+  if(type==="SUPPORT")return supports.length>0&&relevance>=2&&confidence>=2;
+
+  // Compatibilidad con dossiers históricos sin evidenceType.
+  return supports.length>0&&relevance>=3&&confidence>=3;
+}
+
+function supportiveResearchEvidence(items:ResearchEvidence[]){
+  return (items||[]).filter(isSupportiveResearchEvidence);
+}
+
 export async function buildClaims(input:{topic:string;evidence:ResearchEvidence[];sources:ResearchSource[]}){
-  const r=await generateJson({system:"You are CLAIM_BUILDER. Build factual claims ONLY from supplied evidence. Every claim must list exact evidence IDs and source IDs. No unsupported synthesis. Return JSON only.",prompt:JSON.stringify({topic:input.topic,evidence:input.evidence,sources:input.sources.map(s=>({id:s.id,url:s.url,sourceClass:s.sourceClass,credibilityScore:s.credibilityScore})),output_schema:{claims:[{claim:"string",status:"VERIFIED|PARTIALLY_VERIFIED|CONFLICTED|UNVERIFIED",confidenceScore:0,evidenceIds:["ev_x"],sourceIds:["src_x"],citationReady:true}]}}),maxOutputTokens:12000});
-  const validE=new Set(input.evidence.map(e=>e.id));const validS=new Set(input.sources.map(s=>s.id));
+  const evidence=supportiveResearchEvidence(input.evidence);
+  if(!evidence.length){
+    return {claims:[] as ResearchClaim[],usage:{calls:0,inputTokens:0,outputTokens:0,totalTokens:0},model:MODEL};
+  }
+  const r=await generateJson({system:"You are CLAIM_BUILDER. Build factual claims ONLY from supplied SUPPORT evidence. LIMITATION/absence evidence has already been excluded. Every claim must list exact evidence IDs and source IDs. No unsupported synthesis. Return JSON only.",prompt:JSON.stringify({topic:input.topic,evidence,sources:input.sources.map(s=>({id:s.id,url:s.url,sourceClass:s.sourceClass,credibilityScore:s.credibilityScore})),output_schema:{claims:[{claim:"string",status:"VERIFIED|PARTIALLY_VERIFIED|CONFLICTED|UNVERIFIED",confidenceScore:0,evidenceIds:["ev_x"],sourceIds:["src_x"],citationReady:true}]}}),maxOutputTokens:12000});
+  const validE=new Set(evidence.map(e=>e.id));const validS=new Set(input.sources.map(s=>s.id));
   const claims:ResearchClaim[]=Array.isArray(r.data?.claims)?r.data.claims.map((c:AnyRow,i:number)=>{const evidenceIds=Array.isArray(c.evidenceIds)?c.evidenceIds.map(clean).filter((x:string)=>validE.has(x)):[];const sourceIds=Array.isArray(c.sourceIds)?c.sourceIds.map(clean).filter((x:string)=>validS.has(x)):[];const status=["VERIFIED","PARTIALLY_VERIFIED","CONFLICTED","UNVERIFIED"].includes(clean(c.status))?c.status:"UNVERIFIED";return {id:makeId("claim",`${i}:${clean(c.claim)}`),claim:clean(c.claim),status,confidenceScore:Math.max(0,Math.min(10,Number(c.confidenceScore||0))),evidenceIds,sourceIds,contradictionIds:[],citationReady:Boolean(c.citationReady)&&evidenceIds.length>0&&sourceIds.length>0} as ResearchClaim;}).filter((c:ResearchClaim)=>c.claim):[];
   return {claims,usage:r.usage,model:r.model};
 }
@@ -1817,11 +1400,14 @@ export async function resolveBlockingResearchGaps(
 
 export async function buildDossier(input:{title:string;questions:ResearchQuestion[];sources:ResearchSource[];evidence:ResearchEvidence[];claims:ResearchClaim[];contradictions:ResearchContradiction[];gaps:ResearchGap[]}){
   const verified=input.claims.filter(c=>c.status==="VERIFIED"&&c.citationReady);const critical=input.gaps.filter(g=>["CRITICAL","HIGH"].includes(g.severity));const classAB=input.sources.filter(s=>["A","B"].includes(s.sourceClass));
-  const coverage=input.questions.length?Math.min(10,(new Set(input.evidence.flatMap(e=>e.questionIds)).size/input.questions.length)*10):0;
-  const evidence=input.evidence.length?input.evidence.reduce((s,e)=>s+e.confidenceScore,0)/input.evidence.length:0;
+  const supportiveEvidence=supportiveResearchEvidence(input.evidence);
+  const validQuestionIds=new Set(input.questions.map(q=>q.id));
+  const coveredQuestionIds=new Set(supportiveEvidence.flatMap(e=>e.questionIds.filter(id=>validQuestionIds.has(id))));
+  const coverage=input.questions.length?Math.min(10,(coveredQuestionIds.size/input.questions.length)*10):0;
+  const evidence=supportiveEvidence.length?supportiveEvidence.reduce((s,e)=>s+e.confidenceScore,0)/supportiveEvidence.length:0;
   const factual=input.claims.length?input.claims.reduce((s,c)=>s+c.confidenceScore,0)/input.claims.length:0;
-  const r=await generateJson({system:"You are CITATION_AUDITOR and research dossier editor. Use ONLY verified/partially verified claims. Explicitly prohibit unsupported claims. Do not invent references. Return JSON only.",prompt:JSON.stringify({...input,verifiedClaims:verified,sources:input.sources.map(s=>({id:s.id,title:s.title,url:s.url,class:s.sourceClass,credibility:s.credibilityScore})),metrics:{coverage,evidence,factual},output_schema:{executiveSummary:"string",writingInstructions:["string"],prohibitedClaims:["string"],citationPlan:[{claimId:"claim_x",sourceIds:["src_x"],note:"string"}]}})});
+  const r=await generateJson({system:"You are CITATION_AUDITOR and research dossier editor. Use ONLY verified/partially verified claims and SUPPORT evidence. Explicitly prohibit unsupported claims. LIMITATION evidence is for gap/audit history only. Do not invent references. Return JSON only.",prompt:JSON.stringify({...input,evidence:supportiveEvidence,verifiedClaims:verified,sources:input.sources.map(s=>({id:s.id,title:s.title,url:s.url,class:s.sourceClass,credibility:s.credibilityScore})),metrics:{coverage,evidence,factual,supportiveEvidence:supportiveEvidence.length,limitationEvidence:Math.max(0,input.evidence.length-supportiveEvidence.length)},output_schema:{executiveSummary:"string",writingInstructions:["string"],prohibitedClaims:["string"],citationPlan:[{claimId:"claim_x",sourceIds:["src_x"],note:"string"}]}})});
   const claimIds=new Set(input.claims.map(c=>c.id));const sourceIds=new Set(input.sources.map(s=>s.id));
-  const dossier:ResearchDossier={title:input.title,executiveSummary:clean(r.data?.executiveSummary),questions:input.questions,sources:input.sources.map(s=>({...s,excerpt:s.excerpt?s.excerpt.slice(0,1200):s.excerpt})),evidence:input.evidence,claims:input.claims,contradictions:input.contradictions,gaps:input.gaps,writingInstructions:Array.isArray(r.data?.writingInstructions)?r.data.writingInstructions.map(clean).filter(Boolean):[],prohibitedClaims:Array.isArray(r.data?.prohibitedClaims)?r.data.prohibitedClaims.map(clean).filter(Boolean):[],citationPlan:Array.isArray(r.data?.citationPlan)?r.data.citationPlan.map((p:AnyRow)=>({claimId:clean(p.claimId),sourceIds:Array.isArray(p.sourceIds)?p.sourceIds.map(clean).filter((x:string)=>sourceIds.has(x)):[],note:clean(p.note)})).filter((p:AnyRow)=>claimIds.has(p.claimId)&&p.sourceIds.length):[],coverageScore:Number(coverage.toFixed(2)),evidenceScore:Number(evidence.toFixed(2)),factualConfidenceScore:Number(factual.toFixed(2)),readyForWriting:verified.length>=3&&classAB.length>=2&&critical.length===0&&coverage>=7.5&&factual>=7.5};
+  const dossier:ResearchDossier={title:input.title,executiveSummary:clean(r.data?.executiveSummary),questions:input.questions,sources:input.sources.map(s=>({...s,excerpt:s.excerpt?s.excerpt.slice(0,1200):s.excerpt})),evidence:input.evidence,claims:input.claims,contradictions:input.contradictions,gaps:input.gaps,writingInstructions:Array.isArray(r.data?.writingInstructions)?r.data.writingInstructions.map(clean).filter(Boolean):[],prohibitedClaims:Array.isArray(r.data?.prohibitedClaims)?r.data.prohibitedClaims.map(clean).filter(Boolean):[],citationPlan:Array.isArray(r.data?.citationPlan)?r.data.citationPlan.map((p:AnyRow)=>({claimId:clean(p.claimId),sourceIds:Array.isArray(p.sourceIds)?p.sourceIds.map(clean).filter((x:string)=>sourceIds.has(x)):[],note:clean(p.note)})).filter((p:AnyRow)=>claimIds.has(p.claimId)&&p.sourceIds.length):[],coverageScore:Number(coverage.toFixed(2)),evidenceScore:Number(evidence.toFixed(2)),factualConfidenceScore:Number(factual.toFixed(2)),readyForWriting:verified.length>=3&&classAB.length>=2&&critical.length===0&&coverage>=7.5&&evidence>=7.5&&factual>=7.5};
   return {dossier,usage:r.usage,model:r.model};
 }

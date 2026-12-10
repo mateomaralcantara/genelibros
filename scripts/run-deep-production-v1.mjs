@@ -35,12 +35,6 @@ console.log("================================================");
 console.log("[Genelibros] Contrato congelado: threshold 9.3 | 2 drafts | hard cap 7 | 0 repair automático.");
 console.log(`[Genelibros] Modo: ${execute ? "EXECUTE" : "PREFLIGHT ONLY (0 LLM)"}.`);
 
-runNode("scripts/patch-deep-work-v58.mjs");
-runNode("scripts/patch-deep-work-credit-guard.mjs");
-runNode("scripts/patch-deep-work-model-compat.mjs");
-runNode("scripts/patch-deep-work-json-sanitizer.mjs");
-runNode("scripts/patch-deep-work-longform-text.mjs");
-runNode("scripts/patch-deep-work-research-override.mjs");
 
 runNode("scripts/deep-work-json-sanitizer-tests.mjs");
 runNode("scripts/deep-work-longform-text-tests.mjs");

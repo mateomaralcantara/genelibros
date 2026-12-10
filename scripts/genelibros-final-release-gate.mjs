@@ -53,7 +53,6 @@ console.log(" ZERO LLM / ZERO PROVIDER CALLS");
 console.log("================================================");
 
 const requiredFiles = [
-  "scripts/prepare-production-runtime.mjs",
   "scripts/research-chapter-preflight.mjs",
   "scripts/research-topic-resolution-tests.mjs",
   "scripts/blueprint-recovery-v1.mjs",
@@ -115,20 +114,10 @@ for (const route of requiredRoutes) {
 console.log(`[Genelibros] Vercel rewrites críticos: ${requiredRoutes.length}/${requiredRoutes.length} OK.`);
 
 // Source of truth: execute the exact same deterministic preparation path used by Vercel.
-runNode("scripts/prepare-production-runtime.mjs");
 runNode("scripts/pdf-parse-node-import-tests.mjs");
 
-// Run every installer a second time to prove idempotence/fail-closed behavior.
-runNode("scripts/patch-research-gap-source-cap.mjs");
-runNode("scripts/patch-research-document-ingestion.mjs");
-runNode("scripts/patch-research-evidence-semantics.mjs");
-runNode("scripts/patch-research-credit-guard.mjs");
-runNode("scripts/patch-deep-work-v58.mjs");
-runNode("scripts/patch-deep-work-credit-guard.mjs");
-runNode("scripts/patch-deep-work-model-compat.mjs");
-runNode("scripts/patch-deep-work-json-sanitizer.mjs");
-runNode("scripts/patch-deep-work-longform-text.mjs");
-runNode("scripts/patch-deep-work-research-override.mjs");
+// Los parches históricos están consolidados en el código: se comprueba que siguen siendo no-op.
+runNpm(["run", "verify:consolidated"]);
 
 runNode("scripts/research-topic-resolution-tests.mjs");
 runNode("scripts/blueprint-recovery-v1-tests.mjs");

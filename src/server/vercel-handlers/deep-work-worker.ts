@@ -110,15 +110,20 @@ async function loadResearchContext(
   s: ReturnType<typeof serviceClient>,
   projectId: string,
   chapterNumber: number,
+  dossierId?: string | null,
 ) {
-  const { data, error } = await s
+  // DEEP_RESEARCH_EDITORIAL_OVERRIDE_V1_APPLIED
+  let researchQuery = s
     .from("research_dossiers")
-    .select(
-      "id,topic,coverage_score,evidence_score,factual_confidence_score,ready_for_writing,result,completed_at"
-    )
+    .select("id,topic,coverage_score,evidence_score,factual_confidence_score,ready_for_writing,result,completed_at")
     .eq("project_id", projectId)
-    .eq("chapter_number", chapterNumber)
-    .eq("ready_for_writing", true)
+    .eq("chapter_number", chapterNumber);
+
+  researchQuery = dossierId
+    ? researchQuery.eq("id", dossierId)
+    : researchQuery.eq("ready_for_writing", true);
+
+  const { data, error } = await researchQuery
     .order("completed_at", { ascending: false })
     .limit(1)
     .maybeSingle();
@@ -211,6 +216,8 @@ async function loadResearchContext(
 
   return {
     dossierId: clean(data.id),
+    readyForWriting: Boolean(data.ready_for_writing),
+    editorialOverride: Boolean(dossierId && data.ready_for_writing !== true),
 
     topic:
       clean(data.topic),
@@ -338,8 +345,11 @@ function researchDirective(
       : [];
 
   return [
-    "RESEARCH DOSSIER CERTIFICADO: " +
-      clean(research.dossierId),
+    "RESEARCH DOSSIER: " + clean(research.dossierId),
+
+    research.editorialOverride
+      ? "OVERRIDE EDITORIAL EXPLÍCITO: este dossier no fue marcado ready_for_writing por gaps abiertos. Úsalo únicamente bajo las reglas estrictas siguientes; NO infieras ni completes los gaps."
+      : "RESEARCH CERTIFICADO ready_for_writing.",
 
     "REGLA FACTUAL ESTRICTA: para datos, cifras, fechas, instituciones, costos, porcentajes y relaciones causales, utiliza únicamente claims VERIFIED + citationReady de este ledger. El capítulo original es material editorial y de continuidad, NO autoridad factual. Si un hecho del capítulo original no aparece en el ledger certificado, no lo preserves ni lo presentes como hecho.",
 
@@ -386,11 +396,61 @@ async function processJob(s: ReturnType<typeof serviceClient>, job: AnyRow, work
   const result = resultOf(job);
   const depth = String(job.depth || "DEEP").toUpperCase() as DeepWorkDepth;
   const policy = deepModePolicy(depth);
+  const creditGuardEnabledForJob = !["0", "false", "off"].includes(
+    clean(process.env.DEEP_CREDIT_GUARD || "1").toLowerCase()
+  );
+  const maxLlmCalls = Math.max(1, Number(
+    job.policy?.maxLlmCalls ||
+    process.env.DEEP_MAX_LLM_CALLS ||
+    (depth === "SUPREME" ? 9 : depth === "DEEP" ? 7 : 4)
+  ));
+  const llmSteps = new Set(["PLAN", "CONTEXT", "DRAFT", "CRITIC", "SYNTHESIS", "REPAIR", "QUALITY"]);
   const project = await loadProject(s, job.project_id);
   const target = await loadTarget(s, job);
 
   if (step !== "INIT") assertSourceUnchanged(result, target, job.operation);
   await heartbeat(s, job.id, worker);
+
+  if (
+    creditGuardEnabledForJob &&
+    llmSteps.has(step) &&
+    Number(result.usage?.calls || 0) >= maxLlmCalls
+  ) {
+    if (!result.finalCandidate?.content && Array.isArray(result.drafts) && result.drafts.length) {
+      result.finalCandidate = result.drafts[0];
+    }
+    const priorQuality: AnyRow = result.quality && typeof result.quality === "object"
+      ? (result.quality as AnyRow)
+      : {};
+    result.quality = {
+      overallScore: Number(priorQuality.overallScore || 0),
+      verdict: "REJECTED",
+      scores: priorQuality.scores || {
+        structure: 0, depth: 0, clarity: 0, continuity: 0, style: 0,
+        originality: 0, factualDiscipline: 0, usefulness: 0, publishability: 0
+      },
+      strengths: Array.isArray(priorQuality.strengths) ? priorQuality.strengths : [],
+      weaknesses: [
+        ...(Array.isArray(priorQuality.weaknesses) ? priorQuality.weaknesses : []),
+        "CREDIT_BUDGET_EXHAUSTED: " + Number(result.usage?.calls || 0) + "/" + maxLlmCalls + " llamadas; se detuvo antes de " + step + "."
+      ],
+      requiredRepairs: Array.isArray(priorQuality.requiredRepairs) ? priorQuality.requiredRepairs : [],
+      unsupportedNewClaims: Array.isArray(priorQuality.unsupportedNewClaims) ? priorQuality.unsupportedNewClaims : [],
+    };
+    result.budgetGuard = {
+      hit: true,
+      callsUsed: Number(result.usage?.calls || 0),
+      maxCalls: maxLlmCalls,
+      stoppedBefore: step,
+      stoppedAt: new Date().toISOString(),
+    };
+    await release(s, job, worker, { version: "11C", step: "PERSIST" }, result, 96);
+    return {
+      step, next: "PERSIST", progress: 96,
+      quality: result.quality.overallScore, verdict: result.quality.verdict,
+      budgetGuard: result.budgetGuard,
+    };
+  }
 
   if (step === "INIT") {
     result.projectId = job.project_id;
@@ -405,10 +465,12 @@ async function processJob(s: ReturnType<typeof serviceClient>, job: AnyRow, work
     result.researchContext = await loadResearchContext(
       s,
       job.project_id,
-      job.chapter_number
+      job.chapter_number,
+      clean(result.researchDossierId || job.policy?.researchDossierId || "") || null
     );
     result.targetWords = job.target_words;
-    result.title = clean(target.title) || `Capítulo ${job.chapter_number}`;
+    // DEEP_PREFERRED_TITLE_APPLIED
+    result.title = clean(result.preferredTitle) || clean(target.title) || `Capítulo ${job.chapter_number}`;
     result.drafts = [];
     result.artifactIds = [];
     result.repairAttempts = 0;
@@ -433,7 +495,7 @@ async function processJob(s: ReturnType<typeof serviceClient>, job: AnyRow, work
     result.plan = out.plan;
     result.usage = addUsage(result.usage, out.usage);
     result.models = { ...(result.models || {}), plan: out.model };
-    const id = await artifact(s, job, "PLAN", "DEEP_PLANNER", null, out.plan as any, out.model);
+    const id = await artifact(s, job, "PLAN", "DEEP_PLANNER", null, out.plan as unknown, out.model);
     if (id) result.artifactIds.push(id);
     const next: DeepWorkStep = policy.useContext ? "CONTEXT" : "DRAFT";
     await release(s, job, worker, { version: "11C", step: next, draft_index: 0 }, result, 8);
@@ -461,7 +523,7 @@ async function processJob(s: ReturnType<typeof serviceClient>, job: AnyRow, work
     result.context = out.context;
     result.usage = addUsage(result.usage, out.usage);
     result.models = { ...(result.models || {}), context: out.model };
-    const id = await artifact(s, job, "CONTEXT", "LONG_CONTEXT_ANALYST", null, out.context as any, out.model);
+    const id = await artifact(s, job, "CONTEXT", "LONG_CONTEXT_ANALYST", null, out.context as unknown, out.model);
     if (id) result.artifactIds.push(id);
     await release(s, job, worker, { version: "11C", step: "DRAFT", draft_index: 0 }, result, 14);
     return { step, next: "DRAFT", progress: 14 };
@@ -496,7 +558,7 @@ async function processJob(s: ReturnType<typeof serviceClient>, job: AnyRow, work
     result.council = out.council;
     result.usage = addUsage(result.usage, out.usage);
     result.models = { ...(result.models || {}), critic: out.model };
-    const id = await artifact(s, job, "CRITIC", "CRITIC_COUNCIL", null, out.council as any, out.model);
+    const id = await artifact(s, job, "CRITIC", "CRITIC_COUNCIL", null, out.council as unknown, out.model);
     if (id) result.artifactIds.push(id);
     await release(s, job, worker, { version: "11C", step: "SYNTHESIS" }, result, 60);
     return { step, next: "SYNTHESIS", progress: 60 };
@@ -514,12 +576,21 @@ async function processJob(s: ReturnType<typeof serviceClient>, job: AnyRow, work
   }
 
   if (step === "REPAIR") {
-    const out = await repairStep({ depth, title: result.title, sourceContent: String(target.content || ""), candidate: result.finalCandidate, quality: result.quality, targetWords: job.target_words });
+    const out = await repairStep({
+      depth,
+      title: result.title,
+      sourceContent: String(target.content || ""),
+      candidate: result.finalCandidate,
+      quality: result.quality,
+      targetWords: job.target_words,
+      context: result.context,
+      researchContext: result.researchContext,
+    });
     result.finalCandidate = out.draft;
     result.repairAttempts = Number(result.repairAttempts || 0) + 1;
     result.usage = addUsage(result.usage, out.usage);
     result.models = { ...(result.models || {}), [`repair_${result.repairAttempts}`]: out.model };
-    const id = await artifact(s, job, "REPAIR", `REPAIR_${result.repairAttempts}`, out.draft.content, { rationale: out.draft.rationale }, out.model);
+    const id = await artifact(s, job, "REPAIR", "REPAIR_AGENT", out.draft.content, { rationale: out.draft.rationale, attempt: result.repairAttempts }, out.model);
     if (id) result.artifactIds.push(id);
     await release(s, job, worker, { version: "11C", step: "QUALITY" }, result, 82);
     return { step, next: "QUALITY", progress: 82 };
@@ -626,12 +697,34 @@ async function processJob(s: ReturnType<typeof serviceClient>, job: AnyRow, work
     }
     if (quality.unsupportedNewClaims.length) quality = { ...quality, verdict: "REPAIR" };
     if (quality.overallScore < policy.threshold && quality.verdict === "APPROVED") quality = { ...quality, verdict: "REPAIR" };
-    const canRepair = quality.verdict === "REPAIR" && Number(result.repairAttempts || 0) < policy.maxRepairAttempts;
+
+    const creditGuardEnabled = !["0", "false", "off"].includes(
+      clean(process.env.DEEP_CREDIT_GUARD || "1").toLowerCase()
+    );
+    const actionableRepair =
+      (Array.isArray(quality.requiredRepairs) && quality.requiredRepairs.length > 0) ||
+      (Array.isArray(quality.unsupportedNewClaims) && quality.unsupportedNewClaims.length > 0);
+
+    if (creditGuardEnabled && quality.verdict === "REPAIR" && !actionableRepair) {
+      quality = {
+        ...quality,
+        verdict: "REJECTED",
+        weaknesses: [
+          ...(quality.weaknesses || []),
+          "CREDIT_GUARD: el juez no produjo requiredRepairs ni claims concretos; se detiene antes de gastar otra llamada de reparación ciega."
+        ],
+      };
+    }
+
+    const canRepair =
+      quality.verdict === "REPAIR" &&
+      (!creditGuardEnabled || actionableRepair) &&
+      Number(result.repairAttempts || 0) < policy.maxRepairAttempts;
     if (!canRepair && quality.verdict === "REPAIR") quality = { ...quality, verdict: "REJECTED" };
     result.quality = quality;
     result.usage = addUsage(result.usage, out.usage);
     result.models = { ...(result.models || {}), quality: out.model };
-    const id = await artifact(s, job, "QUALITY", "DEEP_QUALITY_JUDGE", null, quality as any, out.model);
+    const id = await artifact(s, job, "QUALITY", "DEEP_QUALITY_JUDGE", null, quality as unknown, out.model);
     if (id) result.artifactIds.push(id);
     const next: DeepWorkStep = canRepair ? "REPAIR" : "PERSIST";
     await release(s, job, worker, { version: "11C", step: next }, result, canRepair ? 78 : 96);

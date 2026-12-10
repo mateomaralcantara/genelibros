@@ -1,5 +1,5 @@
 import { createClient } from "@supabase/supabase-js";
-import type { RequestPrincipal } from "./request-auth";
+import type { RequestPrincipal } from "./request-auth.js";
 
 /**
  * Límite de uso por usuario para endpoints que cuestan dinero.

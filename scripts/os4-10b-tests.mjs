@@ -14,7 +14,7 @@ function test(name, ok, detail = "") {
   checks.push({ name, ok: Boolean(ok), detail });
 }
 
-const worker = R("api/os4-worker.ts");
+const worker = R("api/os4-worker.ts") + "\n" + R("src/server/os4-worker-lib.ts");
 const jobs = R("api/os4-jobs.ts");
 const runtime = R("src/server/os4-runtime.ts");
 const client = R("src/lib/os4/jobs.ts");

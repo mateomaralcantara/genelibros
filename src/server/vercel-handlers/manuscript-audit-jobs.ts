@@ -23,7 +23,7 @@ function bearer(req: any): string {
   return String(match?.[1] || "").trim();
 }
 
-async function authenticate(req: any) {
+async function authenticate(req: unknown) {
   const url = envUrl();
   const anon = anonKey();
 

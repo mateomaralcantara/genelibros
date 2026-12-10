@@ -17,7 +17,7 @@ function bearer(req: any): string {
   const auth = String(req.headers?.authorization || "");
   return String(auth.match(/^Bearer\s+(.+)$/i)?.[1] || "").trim();
 }
-async function authenticate(req: any) {
+async function authenticate(req: unknown) {
   const url = envUrl();
   const anon = anonKey();
   if (!url || !anon) throw Object.assign(new Error("Faltan SUPABASE_URL/SUPABASE_ANON_KEY."), { statusCode: 500 });
