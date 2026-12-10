@@ -133,7 +133,7 @@ export const CLOSING_SKILLS: SkillSpec[] = [
       { criterion: "Validación de apertura", weight: 20, pass: "el archivo abre y coincide con el índice" },
     ],
     selfCheck: ["¿Contó las mismas palabras?", "¿Se abre el archivo?", "¿Los acentos se ven bien?"],
-    failureModes: ["Mojibake por codificación.", "EPUB sin tabla de contenidos.", "Brecha conocida: /api/export solo valida el contrato; el generador binario real vive en el cliente."],
+    failureModes: ["Mojibake por codificación.", "EPUB sin tabla de contenidos.", "/api/export solo valida el pedido; el archivo se genera en el navegador (utils/download.ts), así que un fallo de generación se ve en el cliente."],
     escalation: ["Fallo de generación → reportar y permitir reintento; no entregar parcial."],
     handoff: "Archivo(s) exportado(s) + {formato, palabras, capítulos, checksum}.",
   },

@@ -77,7 +77,7 @@ Cada una de las 23 fases (del prompt al cierre) tiene una `SkillSpec` con: misi�
 - *Inyectadas en el prompt:* los 18 agentes de OS4 y el escritor (WRITING); PROMPT_INTAKE y OUTLINE en la propuesta del composer (`api/composer.ts`); REFINERY en la refinería (`refinery-execution-runtime.ts`).
 - *Contratos ejecutables* (`tests/unit/phase-contracts.test.mjs`, `outline-skill-contract.test.ts`): ACCESS_GATE (aprobación → cuota, guardia en cada endpoint con modelo), PROJECT_SETUP (usuario autenticado y estado inicial), OUTLINE (numeración y títulos), PROVENANCE y PUBLISH_GATE (el gate precede a la publicación), EXPORT (validación de formato).
 
-**Brechas conocidas que las skills declaran** (no se ocultan): el guard de acceso deja pasar por defecto si la base de datos no responde (`ACCESS_GATE_FAIL_CLOSED=true` lo vuelve estricto); `createProject` no usa clave de idempotencia; `/api/export` solo valida el contrato y los archivos se generan en el cliente (PDF y Word); el esquema de respaldo puede incrustar el prompt completo en los dos primeros títulos.
+**Brechas que las skills tenían y ya están resueltas:** el guard de acceso es *fail-closed* en producción (`ACCESS_GATE_FAIL_OPEN=true` para emergencias); `createProject` devuelve el proyecto idéntico creado en los últimos 30 s; `/api/export` ya no dice que conecte un generador: valida el pedido y el archivo se genera en el navegador (PDF y Word; EPUB solo en el contrato del servidor).
 
 ## Estructura modular (refactor de tamaño de archivos)
 

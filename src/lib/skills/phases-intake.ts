@@ -68,8 +68,8 @@ export const INTAKE_SKILLS: SkillSpec[] = [
       { criterion: "Auditoría sin fuga", weight: 30, pass: "el evento queda registrado sin secretos" },
     ],
     selfCheck: ["¿Algún camino llama a un modelo sin pasar por las tres comprobaciones?", "¿El log contiene algún token?"],
-    failureModes: ["Cuota evaluada después del gasto.", "Endpoint de worker accesible sin secreto.", "Brecha conocida: si la base de datos no responde al leer has_access, el guard deja pasar por defecto y lo registra (la cuota sigue aplicando); ACCESS_GATE_FAIL_CLOSED=true lo vuelve estricto."],
-    escalation: ["Duda sobre la identidad → denegar.", "Producción con datos sensibles → activar ACCESS_GATE_FAIL_CLOSED=true.", "Fallo del servicio de cuota → no ejecutar trabajos con costo."],
+    failureModes: ["Cuota evaluada después del gasto.", "Endpoint de worker accesible sin secreto.", "Si la base de datos no responde al leer has_access: en producción el guard rechaza con 503 (fail-closed); en desarrollo/preview deja pasar y lo registra. ACCESS_GATE_FAIL_OPEN=true es la salida de emergencia."],
+    escalation: ["Duda sobre la identidad → denegar.", "Fallo del servicio de cuota → no ejecutar trabajos con costo."],
     handoff: "Autorización firmada: {user_id, plan, cuota_restante, dispositivo, trace_id}.",
   },
   {
@@ -79,7 +79,7 @@ export const INTAKE_SKILLS: SkillSpec[] = [
     mission: "Crear un proyecto persistente, idempotente y trazable que contenga el encargo y todo el estado del libro.",
     inputs: ["Encargo normalizado", "Autorización"],
     procedure: [
-      "Evita el doble clic: el cliente deshabilita la acción mientras se crea y no reintenta a ciegas tras un error.",
+      "Evita duplicados: si el mismo usuario creó un proyecto con el mismo título en los últimos 30 s, se devuelve ese en vez de crear otro.",
       "Crea el registro del proyecto con estado inicial, encargo y restricciones duras.",
       "Inicializa los contenedores de estado: outline, capítulos, dossier, continuity_pack, master_document.",
       "Asocia el presupuesto (llamadas y USD) y el plan al proyecto.",
@@ -93,7 +93,7 @@ export const INTAKE_SKILLS: SkillSpec[] = [
       { criterion: "Trazabilidad", weight: 30, pass: "project_id y trace_id presentes en todos los eventos" },
     ],
     selfCheck: ["¿Qué pasa si esto se ejecuta dos veces?", "¿Algún dato del proyecto queda accesible a otro usuario?"],
-    failureModes: ["Proyectos duplicados por reintento (brecha conocida: createProject no usa clave de idempotencia en servidor).", "Estado nulo que rompe fases posteriores."],
+    failureModes: ["Proyectos duplicados por reintento (mitigado: createProject devuelve el proyecto del mismo usuario y título creado en los últimos 30 s).", "Estado nulo que rompe fases posteriores."],
     escalation: ["Fallo de base de datos → no continuar; informar y permitir reintento seguro."],
     handoff: "Proyecto creado: {project_id, trace_id, presupuesto, estado: DRAFT}.",
   },

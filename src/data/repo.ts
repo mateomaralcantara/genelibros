@@ -102,6 +102,9 @@ export async function listProjects(): Promise<Pick<ProjectRow, 'id' | 'title' | 
   return data ?? [];
 }
 
+/** Ventana en la que un proyecto del mismo usuario y título se considera el mismo (30 s). */
+const CREATE_PROJECT_DEDUPE_WINDOW_MS = 30_000;
+
 export async function createProject(payload: {
   title: string;
   topic?: string;
@@ -112,6 +115,19 @@ export async function createProject(payload: {
   continuity_pack?: unknown;
 }): Promise<ProjectRow> {
   const uid = await requireUserId();
+
+  // Anti-duplicados: si el mismo usuario acaba de crear un proyecto con el mismo título
+  // (doble clic, reintento tras un fallo de red), se devuelve ese en lugar de crear otro.
+  const since = new Date(Date.now() - CREATE_PROJECT_DEDUPE_WINDOW_MS).toISOString();
+  const { data: recent } = await supabase
+    .from('projects')
+    .select('*')
+    .eq('user_id', uid)
+    .eq('title', payload.title)
+    .gte('created_at', since)
+    .order('created_at', { ascending: false })
+    .limit(1);
+  if (recent && recent.length) return recent[0] as ProjectRow;
 
   const { data, error } = await supabase
     .from('projects')

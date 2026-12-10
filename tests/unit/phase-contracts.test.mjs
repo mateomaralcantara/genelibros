@@ -17,6 +17,7 @@ test("ACCESS_GATE: acceso aprobado antes de cuota, y todo endpoint que llama a u
   const guard = lf("src/server/request-guard.ts");
   before(guard, "await requireApprovedAccess(principal);", "await enforceQuota(principal, bucket);", "aprobación antes que cuota");
   assert.match(guard, /ACCESS_GATE_FAIL_CLOSED/, "modo estricto disponible");
+  assert.match(guard, /process\.env\.VERCEL_ENV === "production" && !flag\("ACCESS_GATE_FAIL_OPEN"\)/, "fail-closed por defecto en producción");
   for (const f of ["api/composer.ts", "api/os4.ts", "api/research.ts"]) {
     const src = lf(f);
     assert.match(src, /guardPaidRequest\(/, `${f} debe llamar a guardPaidRequest`);
@@ -30,6 +31,8 @@ test("PROJECT_SETUP: el proyecto pertenece al usuario autenticado y nace con el 
   const fn = repo.slice(repo.indexOf("export async function createProject"), repo.indexOf("export async function updateProject"));
   before(fn, "requireUserId()", ".insert(", "identidad antes de insertar");
   assert.match(fn, /user_id: uid/);
+  before(fn, ".gte('created_at', since)", ".insert(", "anti-duplicados antes de insertar");
+  assert.match(repo, /CREATE_PROJECT_DEDUPE_WINDOW_MS = 30_000/);
   for (const k of ["dossier: payload.dossier ?? {}", "outline_12: payload.outline_12 ?? []", "continuity_pack: payload.continuity_pack ?? {}"]) assert.ok(fn.includes(k), `estado inicial: ${k}`);
 });
 

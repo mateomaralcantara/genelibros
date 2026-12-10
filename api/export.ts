@@ -1,4 +1,3 @@
-import type { ErrorLike } from "../src/lib/error-like.js";
 const EXPORT_FORMATS = ["pdf", "docx", "epub"] as const;
 
 type ExportFormat = typeof EXPORT_FORMATS[number];
@@ -20,7 +19,7 @@ function buildFileName(title: string, format: ExportFormat): string {
   return base + "." + format;
 }
 
-export default async function handler(req: Record<string, unknown>, res: any) {
+export default async function handler(req: any, res: any) {
   if (req.method !== "POST") {
     return res.status(405).json({
       ok: false,
@@ -64,10 +63,9 @@ export default async function handler(req: Record<string, unknown>, res: any) {
       fileName: buildFileName(title, format),
       bytes_estimated: Buffer.byteLength(content || title, "utf8"),
       message:
-        "Contrato de exportación listo. Conecta aquí el generador binario real PDF/DOCX/EPUB.",
+        "Pedido de exportación válido. El archivo PDF/Word se genera en el navegador a partir del manuscrito aprobado.",
     });
-  } catch (error_: unknown) {
-    const error = error_ as ErrorLike;
+  } catch (error: any) {
     return res.status(500).json({
       ok: false,
       error: String(error?.message || error),
