@@ -59,3 +59,11 @@ test("docx: la negrita **x** no deja asteriscos sueltos", () => {
   const back = readDocxText(markdownToDocx("> Requiere **revisión humana** y *cursiva*."));
   assert.equal(back, "Requiere revisión humana y cursiva.");
 });
+import { groupBlocks } from "../../src/lib/bibliography-express/index.ts";
+test("groupBlocks separa bloques cuando la numeración se reinicia", () => {
+  const mk = (n) => ({ number: n, title: `c${n}`, text: "x" });
+  const blocks = groupBlocks([1, 2, 3, 1, 2, 3, 4].map(mk));
+  assert.deepEqual(blocks.map((b) => b.length), [3, 4]);
+  assert.equal(groupBlocks([1, 2, 3].map(mk)).length, 1);
+  assert.equal(groupBlocks([]).length, 0);
+});

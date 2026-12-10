@@ -2,7 +2,7 @@
 // Entrada: .md, .txt o .docx (los títulos con estilo "Título/Heading" o que digan "Capítulo N"). Salida: .md + .json + (con --docx) un .docx con sangría francesa APA.
 // Uso: node --experimental-strip-types scripts/bibliography-express.mjs manuscrito.docx [--docx bibliografia.docx] [--out bibliografia.md] [--from-year 2010] [--min 5] [--max 10] [--contact correo] [--only 3]
 import fs from "node:fs";
-import { buildBibliographyExpress, renderMarkdown, splitChapters } from "../src/lib/bibliography-express/index.ts";
+import { buildBibliographyExpress, renderMarkdown, splitChapters, groupBlocks, wordCount } from "../src/lib/bibliography-express/index.ts";
 import { readDocxText, markdownToDocx } from "../src/lib/bibliography-express/docx.ts";
 
 const args = process.argv.slice(2);
@@ -22,6 +22,17 @@ if (!file || !fs.existsSync(file)) {
 const manuscriptText = /\.docx$/i.test(file) ? readDocxText(fs.readFileSync(file)) : fs.readFileSync(file, "utf8");
 let chapters = splitChapters(manuscriptText);
 if (chapters.length === 1 && !chapters[0].title) console.warn("AVISO: no se detectaron encabezados 'Capítulo N'; se trata todo el manuscrito como un solo capítulo.");
+// Si la numeración se reinicia (p. ej. un temario de 12 capítulos + el libro de 19), se elige UN bloque:
+// el indicado con --block N (1 = primero) o, por defecto, el de más texto.
+const blocks = groupBlocks(chapters);
+if (blocks.length > 1) {
+  console.log(`El manuscrito contiene ${blocks.length} bloques de capítulos con numeración propia:`);
+  blocks.forEach((b, i) => console.log(`  bloque ${i + 1}: ${b.length} capítulos · ${wordCount(b)} palabras · empieza en "${b[0].title || "(sin título)"}"`));
+  const forced = opt("block") ? Number(opt("block")) : 0;
+  const pick = forced >= 1 && forced <= blocks.length ? forced - 1 : blocks.reduce((best, b, i) => (wordCount(b) > wordCount(blocks[best]) ? i : best), 0);
+  console.log(`Usando el bloque ${pick + 1}${forced ? " (--block)" : " (el de más texto; cambia con --block N)"}.`);
+  chapters = blocks[pick];
+}
 const only = opt("only");
 if (only) chapters = chapters.filter((c) => c.number === Number(only));
 console.log(`[Bibliografía Express] ${chapters.length} capítulo(s). LLM: 0 llamadas. Red: Crossref + OpenAlex.`);

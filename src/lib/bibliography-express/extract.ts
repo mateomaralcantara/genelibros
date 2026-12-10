@@ -60,3 +60,20 @@ export function extractClaims(chapter: Chapter, maxClaims = 40): Claim[] {
   }
   return claims;
 }
+
+/**
+ * Agrupa capítulos en bloques cuando la numeración se reinicia (p. ej. un temario de 12 capítulos seguido
+ * del libro de 19). Un bloque nuevo empieza cuando el número no es mayor que el anterior.
+ */
+export function groupBlocks(chapters: Chapter[]): Chapter[][] {
+  const blocks: Chapter[][] = [];
+  let last = 0;
+  for (const c of chapters) {
+    if (!blocks.length || c.number <= last) blocks.push([]);
+    blocks[blocks.length - 1].push(c);
+    last = c.number;
+  }
+  return blocks;
+}
+
+export const wordCount = (chapters: Chapter[]) => chapters.reduce((n, c) => n + (c.text.match(/\S+/g)?.length || 0), 0);
