@@ -61,3 +61,14 @@ RLS en las tablas de usuario; workers autenticados con secreto; funciones de col
 - Dividir `research-worker.ts` (~2 800 líneas) y `App.tsx` (~2 500) y reducir los `any`.
 - Pruebas de punta a punta con Supabase real y LLM simulado.
 - Tests heredados desactualizados (ver `npm run evaluate`).
+
+## Estructura modular (refactor de tamaño de archivos)
+
+| Antes | Ahora |
+|---|---|
+| `research-worker.ts` (2814 líneas, un solo `handler`) | `vercel-handlers/research-worker.ts` (reclamo, presupuesto, despacho) + `src/server/research-worker/` con un módulo por paso (`step-*.ts`), `steps.ts` (orden de la máquina de estados), `context.ts` (`StepCtx`) y `shared.ts` |
+| `App.tsx` (2562 líneas) | `App.tsx` (componente) + `src/lib/app/` (helpers de outline/título, config de desarrollo, 5 fábricas de hooks) + `components/AccessProcessingScreen.tsx`, `components/DeviceSessionScreen.tsx` |
+| `research-intelligence-runtime.ts` (1938) | runtime + `research-core.ts` (utilidades, Gemini, JSON) + `research-net.ts` (descarga pública segura, anti-SSRF) |
+| `api/os4-worker.ts` (1719) | handler + `src/server/os4-worker-lib.ts` |
+
+Las pruebas que inspeccionan fuente leen el conjunto con `tests/read-worker.mjs` (`readWorkerSource`, `readAppSource`, `readRuntimeSource`).
