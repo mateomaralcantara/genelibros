@@ -6,9 +6,18 @@ import { buildBibliographyExpress, renderMarkdown, splitChapters } from "../src/
 import { readDocxText, markdownToDocx } from "../src/lib/bibliography-express/docx.ts";
 
 const args = process.argv.slice(2);
-const file = args.find((a) => !a.startsWith("--") && !args[args.indexOf(a) - 1]?.startsWith("--"));
 const opt = (n, d) => { const i = args.indexOf(`--${n}`); return i > -1 ? args[i + 1] : d; };
-if (!file || !fs.existsSync(file)) { console.error("Uso: bibliography-express.mjs <manuscrito.md|txt> [--out salida.md]"); process.exit(2); }
+// Argumentos posicionales = los que no son opciones ni valores de opciones. npm parte las rutas con espacios, así que se reúnen.
+const positional = [];
+for (let i = 0; i < args.length; i++) { if (args[i].startsWith("--")) { i++; continue; } positional.push(args[i]); }
+const joined = positional.join(" ");
+const file = fs.existsSync(positional[0] || "") ? positional[0] : fs.existsSync(joined) ? joined : positional[0];
+if (!file || !fs.existsSync(file)) {
+  console.error(`No encuentro el manuscrito: "${joined || "(ninguno)"}"`);
+  console.error("Copia tu .docx a la carpeta del proyecto con un nombre simple y vuelve a ejecutar, por ejemplo:");
+  console.error("  npm run biblio:express -- libro.docx --docx bibliografia.docx");
+  process.exit(2);
+}
 
 const manuscriptText = /\.docx$/i.test(file) ? readDocxText(fs.readFileSync(file)) : fs.readFileSync(file, "utf8");
 let chapters = splitChapters(manuscriptText);
