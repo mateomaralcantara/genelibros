@@ -46,6 +46,8 @@ export interface RefinementPlanItem {
 }
 
 export interface EditorialDelta {
+  /** ID del agente Brain que produjo el delta. */
+  agent?: string;
   accepted: boolean;
   reason: string;
   beforeScore: number;

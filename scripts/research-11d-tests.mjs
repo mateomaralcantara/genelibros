@@ -1,7 +1,7 @@
 import { readRuntimeSource } from "../tests/read-worker.mjs";
 import { readWorkerSource } from "../tests/read-worker.mjs";
 import fs from "node:fs";
-const checks=[];const check=(name,ok)=>checks.push([name,Boolean(ok)]);const exists=(p)=>fs.existsSync(p);const text=(p)=>fs.readFileSync(p,"utf8");
+const checks=[];const check=(name,ok)=>checks.push([name,Boolean(ok)]);const exists=(p)=>fs.existsSync(p);const text=(p)=>fs.readFileSync(p,"utf8").replace(/\r\n/g,"\n");
 for(const p of ["src/server/vercel-handlers/research-jobs.ts","src/server/vercel-handlers/research-worker.ts","src/server/research-intelligence-runtime.ts","src/lib/research-intelligence/types.ts","src/lib/research-intelligence/client.ts","src/lib/research-intelligence/index.ts","scripts/run-research-worker-local.mjs","scripts/prepare-research-worker-local.ps1","sql/research-11d-engine.sql","sql/research-11d-verify.sql"])check(`Existe ${p}`,exists(p));
 const runtime=readRuntimeSource(),worker=readWorkerSource(),jobs=text("src/server/vercel-handlers/research-jobs.ts"),sql=text("sql/research-11d-engine.sql"),client=text("src/lib/research-intelligence/client.ts"),index=text("src/lib/research-intelligence/index.ts"),runner=text("scripts/run-research-worker-local.mjs"),prep=text("scripts/prepare-research-worker-local.ps1"),pkg=JSON.parse(text("package.json"));
 for(const agent of ["RESEARCH_STRATEGIST","QUERY_ARCHITECT","SOURCE_HUNTER","WEB_EXTRACTOR","SOURCE_RANKER","EVIDENCE_ANALYST","CLAIM_BUILDER","CONTRADICTION_ENGINE","FACT_VERIFIER","CITATION_AUDITOR","RESEARCH_GAP_DETECTOR"])check(`${agent} funcional/declarado`,index.includes(agent)||runtime.includes(agent));

@@ -547,8 +547,12 @@ export function evaluateEditorialDelta(args: {
     hardGateFailures,
     improvements,
     regressions,
+    agent: EDITORIAL_DELTA_AGENT_ID,
   };
 }
+
+/** Agente del catálogo Brain que ejecuta este gate (before/after + rechazo de regresiones). */
+export const EDITORIAL_DELTA_AGENT_ID = "EDITORIAL_DELTA";
 
 export function runtimeVersion() {
   return RUNTIME_VERSION;

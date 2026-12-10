@@ -590,7 +590,7 @@ async function processJob(s: ReturnType<typeof serviceClient>, job: AnyRow, work
     result.repairAttempts = Number(result.repairAttempts || 0) + 1;
     result.usage = addUsage(result.usage, out.usage);
     result.models = { ...(result.models || {}), [`repair_${result.repairAttempts}`]: out.model };
-    const id = await artifact(s, job, "REPAIR", `REPAIR_${result.repairAttempts}`, out.draft.content, { rationale: out.draft.rationale }, out.model);
+    const id = await artifact(s, job, "REPAIR", "REPAIR_AGENT", out.draft.content, { rationale: out.draft.rationale, attempt: result.repairAttempts }, out.model);
     if (id) result.artifactIds.push(id);
     await release(s, job, worker, { version: "11C", step: "QUALITY" }, result, 82);
     return { step, next: "QUALITY", progress: 82 };
