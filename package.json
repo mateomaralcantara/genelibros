@@ -13,13 +13,15 @@
     "preview": "vite preview",
     "elite:evaluate": "node scripts/evaluate-elite-system.mjs",
     "elite:build": "node scripts/evaluate-elite-system.mjs && npm run build",
-    "test": "npm run test:unit && node scripts/elite-smoke-tests.mjs && node scripts/elite-production-tests.mjs",
+    "test": "npm run test:unit && npm run test:node && node scripts/elite-smoke-tests.mjs && node scripts/elite-production-tests.mjs",
     "elite:smoke": "node scripts/elite-smoke-tests.mjs",
     "elite:market": "node scripts/market-perfection-score.mjs --full",
     "elite:gap10": "node scripts/close-market-gap-to-10.mjs && npm test && npm run build",
     "elite:final10": "node scripts/final-live-10-integration.mjs && npm test && npm run build && node scripts/market-perfection-score.mjs --full",
     "elite:research": "echo Usa POST /api/research con query urls maxSources",
     "typecheck": "tsc --noEmit",
+    "test:api-load": "node scripts/api-runtime-load-test.mjs",
+    "test:unit": "vitest run",
     "audit:high": "npm audit --audit-level=high",
     "elite:prod10": "npm test && npm run build && npm run typecheck && npm run audit:high && node scripts/market-perfection-score.mjs --full",
     "os4:test": "node scripts/os4-tests.mjs",
@@ -83,7 +85,7 @@
     "genelibros:final:verify": "node scripts/genelibros-final-release-gate.mjs",
     "genelibros:10:test": "node scripts/genelibros-10-10-tests.mjs",
     "genelibros:10:verify": "npm run genelibros:10:test && npm run genelibros:final:verify",
-    "test:unit": "node --experimental-strip-types --no-warnings --import ./tests/register-resolver.mjs --test \"tests/**/*.test.mjs\"",
+    "test:node": "node --experimental-strip-types --no-warnings --import ./tests/register-resolver.mjs --test \"tests/**/*.test.mjs\"",
     "evaluate": "node scripts/evaluate-genelibros.mjs",
     "evaluate:agents": "node scripts/evaluate-genelibros.mjs --agents",
     "verify:consolidated": "node scripts/verify-consolidated.mjs"
@@ -104,15 +106,17 @@
   "devDependencies": {
     "@tailwindcss/postcss": "^4.1.18",
     "@tailwindcss/vite": "^4.1.18",
-    "autoprefixer": "^10.4.23",
     "@types/node": "^22.14.0",
     "@vitejs/plugin-react": "^5.0.0",
+    "autoprefixer": "^10.4.23",
     "fast-glob": "^3.3.3",
+    "fflate": "^0.8.3",
     "madge": "^8.0.0",
     "postcss": "^8.5.6",
     "tailwindcss": "^4.1.18",
     "ts-morph": "^27.0.2",
     "typescript": "~5.8.2",
-    "vite": "^6.2.0"
+    "vite": "^6.2.0",
+    "vitest": "^3.2.4"
   }
 }

@@ -4,7 +4,7 @@ import {
   writeOs4Chapter,
   type Os4RuntimeResponse,
   type Os4ServerAgent,
-} from "../src/server/os4-runtime";
+} from "../src/server/os4-runtime.js";
 import { AnyRow, WORKER_VERSION, DEFAULT_LEASE_SECONDS, MAX_REPAIRS, serviceClient, authorize, checkpointOf, traceId, cleanText, score, wordCount, heartbeat, release, finish, fail, ensureProfile, patchProfile, getProfile, event, cachedAgent, cachedWriter, outlineFromBlueprint, upsertSection, versionSection, getSection, previousChapterContext, buildAndPersistMaster, latestMaster, persistClaims, qualityReportExists, persistQuality, runResearchQuery, mergeResearchBundle, processHealthcheck } from "../src/server/os4-worker-lib";
 
 

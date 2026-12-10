@@ -2,43 +2,40 @@
 // ✅ Refactor "así": App pequeño, helpers en src/lib/editor.ts y src/lib/gemini.ts, UI auth en src/components/AuthGate.tsx
 // Mantiene TODO: Supabase-first + aprobación manual + generación 1 a la vez + targets globales + turbo capítulos DEV.
 
-import React, { startTransition, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import React, { Suspense, lazy, useCallback, useEffect, useRef, useState } from "react";
 import type { Project, ChatMessage, ProjectState } from "./types";
 
 import TableOfContents from "./components/TableOfContents";
 import ChatInterface from "./components/ChatInterface";
-import BookViewer from "./components/BookViewer";
 import GenerationDashboard from "./components/GenerationDashboard";
-import AutonomousPublishingOS from "./components/AutonomousPublishingOS";
 import { PenSquareIcon, RocketIcon, BookOpenIcon } from "./components/Icons";
+
+// Vistas que no se muestran al entrar: se descargan al abrirlas por primera vez.
+const BookViewer = lazy(() => import("./components/BookViewer"));
+const ServicesHub = lazy(() => import("./components/commercial/ServicesHub"));
+const AdminEditorialPanel = lazy(() => import("./components/commercial/AdminEditorialPanel"));
+const AutonomousPublishingOS = lazy(() => import("./components/AutonomousPublishingOS"));
+
+const ViewLoading: React.FC = () => (
+  <div className="flex min-h-full items-center justify-center bg-slate-950 p-10 text-xs font-black uppercase tracking-widest text-slate-500">
+    Cargando…
+  </div>
+);
 
 import { supabase } from "./src/lib/supabase";
 import {
-  getSession,
-  listProjects,
   createProject,
-  getProjectFull,
-  upsertSection,
-  insertSectionVersion,
-  buildMasterServer,
-  insertMasterSnapshot,
-  updateProject,
-  deleteProject,
-  getUserSettings,
-  upsertUserSettings,
 } from "./src/data/repo";
 
 import {
   AnyRecord,
   GenerationStatus,
-  GenerationProgress,
   ensureArray,
   ensureString,
   buildOutsiderDemoOutline,
   normalizeError,
   normalizeProjectState,
   compactStateForComposer,
-  mapDbFullToProject,
   buildMasterFromState,
   recomputeGenerationProgress,
   processEngineResult,
@@ -46,65 +43,206 @@ import {
 
 import { callComposer, autoExtendChapterDev } from "./src/lib/gemini";
 import type { ComposerTask } from "./src/lib/types.local";
-import { AuthScreen, AuthMode } from "./components/AuthGate";
-import { DEVICE_STORAGE_KEY, IDLE_TIMEOUT_MS, HEARTBEAT_MS, DeviceConflictInfo, getOrCreateDeviceId, getDeviceLabel, DeviceSessionScreen } from "./components/DeviceSessionScreen";
+import { AuthScreen } from "./components/AuthGate";
 import { AccessProcessingScreen } from "./components/AccessProcessingScreen";
-import { AccessProfile, AccessRequest, clampInt, stripChapterPrefix, extractBookTitleFromIdea, cleanSeedForOutlineContext, extractDesiredChapterCountSafe, isOutsiderDemoBrief, buildFallbackOutline, normalizeOutlineTitles } from "./src/lib/app/outline-helpers";
-import { BUILD_TAG, GEMINI_MODEL, DEV_GEMINI_API_KEY, MAX_MASTER_CHARS_TO_SEND, DEV_SYSTEM_PROMPT, initialWelcomeMessage } from "./src/lib/app/dev-config";
-import { makeRefreshApprovalStatus } from "./src/lib/app/hook-refreshApprovalStatus";
-import { makeClaimDeviceSession } from "./src/lib/app/hook-claimDeviceSession";
-import { makeHandleStartNewBook } from "./src/lib/app/hook-handleStartNewBook";
-import { makeGenerateSectionCore } from "./src/lib/app/hook-generateSectionCore";
-import { makeHandleGenerateRemaining } from "./src/lib/app/hook-handleGenerateRemaining";
+import { DeviceSessionScreen } from "./components/DeviceSessionScreen";
+import { DEV_SYSTEM_PROMPT } from "./src/lib/devSystemPrompt";
+import { useDeviceSession } from "./src/hooks/useDeviceSession";
+import { useAccessGate } from "./src/hooks/useAccessGate";
+import { getMyStaffRoles, type StaffRole } from "./src/data/editorialRepo";
+import { useProjects } from "./src/hooks/useProjects";
+import { useUserSettings } from "./src/hooks/useUserSettings";
+import { isUpgradeError, useFreePlanUsage } from "./src/hooks/useFreePlanUsage";
+import { FREE_PLAN_UPGRADE_TEXT, FreePlanBanner, FreePlanTeaser, UpgradeModal } from "./components/FreePlan";
+import { listCatalog } from "./src/data/pricingRepo";
+import { cheapestPaidPlans, type CatalogItem } from "./src/lib/commercial/pricing";
+import { REGENERATE_CONFIRM_MESSAGE, generatedProgress, isBookComplete, sectionIsGenerated } from "./src/lib/bookCompletion";
+import {
+  persistProjectMeta,
+  rebuildAndSnapshotMaster,
+  upsertOneSectionFromState,
+} from "./src/data/projectPersistence";
+import {
+  buildFallbackOutline,
+  cleanSeedForOutlineContext,
+  ensureOutlineForProject,
+  extractBookTitleFromIdea,
+  extractDesiredChapterCountSafe,
+  isOutsiderDemoBrief,
+} from "./src/lib/outline";
 
+const BUILD_TAG = "GeneLibros · V14.6 reparación completa 2026-09-07";
+
+// Gemini
+const configuredGeminiModel = String(import.meta.env.VITE_GEMINI_MODEL ?? "").trim();
+const GEMINI_MODEL = /^(?:models\/)?gemini-2\.(?:0|5)-/i.test(configuredGeminiModel)
+  ? "gemini-3.1-flash-lite"
+  : configuredGeminiModel || "gemini-3.1-flash-lite";
+const DEV_GEMINI_API_KEY = import.meta.env.VITE_GEMINI_API_KEY ?? "";
+const MAX_MASTER_CHARS_TO_SEND = 70_000; // balance: contexto amplio sin reventar tokens
+
+
+const CheckoutDialog = lazy(() => import("./components/commercial/CheckoutDialog"));
+
+// Lo que un visitante escribió antes de registrarse, para recuperarlo al entrar.
+const PENDING_IDEA_KEY = "genelibros.pendingIdea";
+function savePendingIdea(text: string) {
+  try {
+    if (text.trim()) sessionStorage.setItem(PENDING_IDEA_KEY, text);
+  } catch {
+    /* sin almacenamiento: no pasa nada */
+  }
+}
+function takePendingIdea(): string {
+  try {
+    const v = sessionStorage.getItem(PENDING_IDEA_KEY) || "";
+    sessionStorage.removeItem(PENDING_IDEA_KEY);
+    return v;
+  } catch {
+    return "";
+  }
+}
+
+const initialWelcomeMessage: ChatMessage = {
+  id: "welcome-0",
+  role: "model",
+  content:
+    "¡Bienvenido! Soy **BestSeller**. Para empezar, cuéntame de qué quieres que trate tu libro o dime un título.",
+};
 
 const App: React.FC = () => {
-  const [projects, setProjects] = useState<Project[]>([]);
-  const [activeProjectId, setActiveProjectId] = useState<string | null>(null);
   const [messages, setMessages] = useState<ChatMessage[]>([initialWelcomeMessage]);
   const [isLoading, setIsLoading] = useState(false);
   const [viewMode, setViewMode] = useState<"plan" | "book" | "os4">("plan");
   const [error, setError] = useState<string | null>(null);
   const [autostartSignal, setAutostartSignal] = useState(0);
 
-  // auth
-  const [session, setSession] = useState<any>(null);
-  const [authMode, setAuthMode] = useState<AuthMode>("signin");
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
+  // acceso: sesión, entrada/registro y aprobación manual
+  const {
+    session,
+    profile,
+    request,
+    gateBusy,
+    authMode,
+    setAuthMode,
+    email,
+    setEmail,
+    password,
+    setPassword,
+    fullName,
+    setFullName,
+    phone,
+    setPhone,
+    authBusy,
+    authNotice,
+    setAuthNotice,
+    refreshApprovalStatus,
+    handleSignIn,
+    handleSignUp,
+  } = useAccessGate({
+    setError,
+    onSignedOut: () => {
+      resetDeviceState();
+      projectsRef.current = [];
+      setProjects([]);
+      setActiveProjectId(null);
+      setMessages([initialWelcomeMessage]);
+      setError(null);
+    },
+  });
 
-  // intake (signup)
-  const [fullName, setFullName] = useState("");
-  const [phone, setPhone] = useState("");
+  // Servicios comerciales (Modalidad D) y panel del equipo.
+  const [commercialView, setCommercialView] = useState<null | "services" | "admin">(null);
+  const [staffRoles, setStaffRoles] = useState<StaffRole[]>([]);
+  useEffect(() => {
+    if (!session?.user?.id) {
+      setStaffRoles([]);
+      setCommercialView(null);
+      return;
+    }
+    getMyStaffRoles().then(setStaffRoles).catch(() => setStaffRoles([]));
+  }, [session?.user?.id]);
+  const isStaff = staffRoles.length > 0;
 
-  const [authBusy, setAuthBusy] = useState(false);
-  const [authNotice, setAuthNotice] = useState<string | null>(null);
+  // Plan gratis: usuario registrado sin plan de pago. Solo puede crear el
+  // expediente (título y capítulos); lo demás pide elegir un plan.
+  const isFreePlan = Boolean(profile) && !profile?.has_access;
+  const isFreePlanRef = useRef(isFreePlan);
+  isFreePlanRef.current = isFreePlan;
+  const [upgradeReason, setUpgradeReason] = useState<string | null>(null);
+  const freeUsage = useFreePlanUsage(isFreePlan);
+  const freeUsageRef = useRef(freeUsage);
+  freeUsageRef.current = freeUsage;
+  // Ventana de mejora: los 3 planes de pago más baratos del catálogo.
+  const [upgradePlans, setUpgradePlans] = useState<CatalogItem[] | null>(null);
+  const [checkoutItem, setCheckoutItem] = useState<CatalogItem | null>(null);
+  useEffect(() => {
+    if (!upgradeReason || upgradePlans) return;
+    listCatalog()
+      .then((items) => setUpgradePlans(cheapestPaidPlans(items, 3)))
+      .catch(() => setUpgradePlans([]));
+  }, [upgradeReason, upgradePlans]);
+  // Visitante: ventana de registro y texto pendiente.
+  const [signupOpen, setSignupOpen] = useState(false);
+  // Plan gratis para la tarjeta de la esquina (visitantes).
+  const [guestFreePlan, setGuestFreePlan] = useState<CatalogItem | null>(null);
+  useEffect(() => {
+    if (session) return;
+    listCatalog()
+      .then((items) => setGuestFreePlan(items.find((i) => i.kind === "FREE" && i.active) ?? null))
+      .catch(() => setGuestFreePlan(null));
+  }, [session]);
+  const [pendingIdea, setPendingIdea] = useState("");
+  useEffect(() => {
+    if (!session) return;
+    const v = takePendingIdea();
+    if (v) setPendingIdea(v);
+  }, [session]);
 
-  // approval gate
-  const [profile, setProfile] = useState<AccessProfile | null>(null);
-  const [request, setRequest] = useState<AccessRequest | null>(null);
-  const [gateBusy, setGateBusy] = useState(false);
+  // libros del usuario
+  const {
+    projects,
+    setProjects,
+    projectsRef,
+    activeProjectId,
+    setActiveProjectId,
+    activeProject,
+    anyGenerating,
+    updateProjectById,
+    setSectionProgress,
+    hydrateProject,
+    refreshList,
+    handleDeleteProject,
+    clearActiveProject,
+  } = useProjects({
+    hasAccess: Boolean(profile),
+    setError,
+    onLegacyRepaired: (projectId) => {
+      if (isFreePlanRef.current) return;
+      fullBookAutostartRef.current = projectId;
+      setAutostartSignal((value) => value + 1);
+    },
+  });
 
-  // device/session gate
-  const [deviceId, setDeviceId] = useState("");
-  const [deviceAllowed, setDeviceAllowed] = useState(false);
-  const [deviceBusy, setDeviceBusy] = useState(false);
-  const [deviceNotice, setDeviceNotice] = useState<string | null>(null);
-  const [deviceError, setDeviceError] = useState<string | null>(null);
-  const [otherDevice, setOtherDevice] = useState<DeviceConflictInfo | null>(null);
+  // device/session gate (1 cuenta = 1 dispositivo activo)
+  const {
+    deviceAllowed,
+    deviceBusy,
+    deviceNotice,
+    deviceError,
+    otherDevice,
+    retry,
+    enterHere,
+    releaseDevice,
+    resetDeviceState,
+  } = useDeviceSession(session?.user?.id, Boolean(profile));
 
   // global chapter setting
-  const [defaultChapterWords, setDefaultChapterWords] = useState<number>(3000);
-  const [savingSettings, setSavingSettings] = useState(false);
-
-  // refs
-  const projectsRef = useRef<Project[]>(projects);
-  const idleTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const heartbeatTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
-  const deviceAutoClaimAttemptedRef = useRef(false);
-  useEffect(() => {
-    projectsRef.current = projects;
-  }, [projects]);
+  const { defaultChapterWords, setDefaultChapterWords, savingSettings, saveSettings } = useUserSettings({
+    enabled: Boolean(session && profile),
+    userId: session?.user?.id,
+    setError,
+  });
 
   // single-flight generation
   const globalGenLockRef = useRef(false);
@@ -113,537 +251,18 @@ const App: React.FC = () => {
   const fullBookAutostartRef = useRef<string | null>(null);
   const requestSeqRef = useRef<Record<string, number>>({});
 
-  const activeProject = useMemo(
-    () => projects.find((p) => p.id === activeProjectId) ?? null,
-    [projects, activeProjectId]
+  // Lo generado queda cerrado: el panel lo muestra como listo aunque no llegue
+  // al objetivo de palabras, y solo se regenera con "Editar" + confirmación.
+  const activeBookComplete = isBookComplete(activeProject);
+  const dashboardProject = React.useMemo(
+    () => (activeProject ? ({ ...activeProject, generation_progress: generatedProgress(activeProject) } as Project) : null),
+    [activeProject]
   );
-
-  const anyGenerating = useMemo(() => {
-    for (const p of projects) {
-      const gp: GenerationProgress = ((p as any).generation_progress as any) || {};
-      if (Object.values(gp).some((v) => v === "generating")) return true;
-    }
-    return false;
-  }, [projects]);
-
-  const updateProjectById = useCallback((projectId: string, updater: (p: Project) => Project) => {
-    const apply = (list: Project[]) => list.map((p) => (p.id === projectId ? updater(p) : p));
-
-    // ✅ Blindaje anti-estado viejo:
-    // React puede tardar en reflejar setProjects durante generaciones en cadena.
-    // Mantener projectsRef.current sincronizado evita que "Generar restantes"
-    // use una versión vieja del proyecto y parezca borrar capítulos previos.
-    projectsRef.current = apply(projectsRef.current);
-
-    const run = () =>
-      setProjects((prev) => {
-        const next = apply(prev);
-        projectsRef.current = next;
-        return next;
-      });
-
-    if (typeof startTransition === "function") startTransition(run);
-    else run();
-  }, []);
-
-  const setSectionProgress = useCallback(
-    (projectId: string, sectionId: string, status: GenerationStatus) => {
-      updateProjectById(projectId, (p) => ({
-        ...p,
-        generation_progress: { ...(((p as any).generation_progress as AnyRecord) || {}), [sectionId]: status } as any,
-      }));
-    },
-    [updateProjectById]
-  );
-
-  /* -------------------------- session sync -------------------------- */
-
-  useEffect(() => {
-    (async () => {
-      try {
-        const s = await getSession();
-        setSession(s);
-      } catch (e) {
-        setError(normalizeError(e));
-      }
-    })();
-
-    const { data: sub } = supabase.auth.onAuthStateChange((_event, newSession) => {
-      setSession(newSession);
-
-      if (!newSession) {
-        setProfile(null);
-        setRequest(null);
-        deviceAutoClaimAttemptedRef.current = false;
-        setDeviceAllowed(false);
-        setDeviceBusy(false);
-        setDeviceNotice(null);
-        setDeviceError(null);
-        setOtherDevice(null);
-        projectsRef.current = [];
-        setProjects([]);
-        setActiveProjectId(null);
-        setMessages([initialWelcomeMessage]);
-        setError(null);
-        setAuthNotice(null);
-      }
-    });
-
-    return () => {
-      sub?.subscription?.unsubscribe();
-    };
-  }, []);
-
-  /* -------------------------- approval gate -------------------------- */
-
-  const refreshApprovalStatus = useCallback(makeRefreshApprovalStatus({ session, setGateBusy, fullName, phone, setProfile, setRequest, setError }), [fullName, phone, session?.user?.email, session?.user?.id]);
-
-  useEffect(() => {
-    if (!session) return;
-    refreshApprovalStatus().catch((e) => setError(normalizeError(e)));
-  }, [session, refreshApprovalStatus]);
-
-  /* -------------------------- load user settings when approved -------------------------- */
-
-  useEffect(() => {
-    if (!session) return;
-    if (!profile?.has_access) return;
-    (async () => {
-      try {
-        const s = await getUserSettings();
-        const v = Number((s as any)?.default_chapter_words ?? 3000) || 3000;
-        setDefaultChapterWords(Math.max(500, Math.min(20000, v)));
-      } catch {
-        setDefaultChapterWords(3000);
-      }
-    })();
-  }, [profile?.has_access, session]);
-
-  /* -------------------------- projects loading (approved only) -------------------------- */
-
-  const hydrateProject = useCallback(async (projectId: string) => {
-    const { project, sections, masterLatest } = await getProjectFull(projectId);
-    const full = mapDbFullToProject(project, sections, masterLatest);
-
-    // Migración idempotente de proyectos legacy: el dashboard debe mostrar y
-    // guardar el índice canónico, no volver a reconstruirlo desde el prompt.
-    const legacyRepair = (full as any).__legacyRepair;
-    if (legacyRepair) {
-      await updateProject(projectId, {
-        title: legacyRepair.title,
-        topic: legacyRepair.topic,
-        dossier: (full as any).dashboard ?? {},
-        outline_12: legacyRepair.outline_12,
-        continuity_pack: legacyRepair.continuity_pack,
-      });
-
-      const repairedChapters = ensureArray<any>((full as any).state?.chapters, []);
-      for (const chapter of repairedChapters) {
-        const n = Number(chapter?.chapter_number ?? 0) || 0;
-        if (!n) continue;
-        await upsertSection({
-          project_id: projectId,
-          type: "CHAPTER",
-          chapter_number: n,
-          title: ensureString(chapter?.title, `Capítulo ${n}`),
-          content: ensureString(chapter?.text, ""),
-          status: ensureString(chapter?.status, "PENDING") === "COMPLETED" ? "COMPLETED" : "PENDING",
-        });
-      }
-
-      const repairedMaster = await buildMasterServer(projectId);
-      await insertMasterSnapshot(projectId, legacyRepair.title, repairedMaster);
-      (full as any).master_document = {
-        title: legacyRepair.title,
-        text: repairedMaster,
-        chunks: repairedMaster ? [{ index: 1, total: 1, text: repairedMaster }] : [],
-      };
-      delete (full as any).__legacyRepair;
-      // La primera carga de la demo reparada continúa automáticamente con la
-      // propuesta, introducción y los 12 capítulos pendientes.
-      fullBookAutostartRef.current = projectId;
-      setAutostartSignal((value) => value + 1);
-    }
-
-    setProjects((prev) => {
-      const has = prev.some((p) => p.id === projectId);
-      const next = !has ? [full, ...prev] : prev.map((p) => (p.id === projectId ? full : p));
-      projectsRef.current = next;
-      return next;
-    });
-    return full;
-  }, []);
-
-  const refreshList = useCallback(async () => {
-    const list = await listProjects();
-    setProjects((prev) => {
-      const prevById = new Map(prev.map((p) => [p.id, p]));
-      const next: Project[] = [];
-      for (const row of list) {
-        const existing = prevById.get(row.id);
-        if (existing) next.push(existing);
-        else {
-          next.push({
-            id: row.id,
-            title: row.title,
-            state: normalizeProjectState({ project_id: row.id, book_title: row.title, book_topic: row.topic ?? "", outline_12: [] }),
-            master_document: { title: row.title, text: "", chunks: [] } as any,
-            dashboard: null,
-            generation_progress: {} as any,
-          } as any);
-        }
-      }
-      projectsRef.current = next;
-      return next;
-    });
-  }, []);
-
-  const didLoadListRef = useRef(false);
-  useEffect(() => {
-    if (!profile?.has_access) return;
-    if (didLoadListRef.current) return;
-    didLoadListRef.current = true;
-    refreshList().catch((e) => setError(normalizeError(e)));
-  }, [profile?.has_access, refreshList]);
-
-  const didAutoSelectRef = useRef(false);
-  useEffect(() => {
-    if (!profile?.has_access) return;
-    if (didAutoSelectRef.current) return;
-    if (activeProjectId) {
-      didAutoSelectRef.current = true;
-      return;
-    }
-    if (projects.length > 0) {
-      didAutoSelectRef.current = true;
-      setActiveProjectId(projects[0].id);
-    }
-  }, [activeProjectId, profile?.has_access, projects]);
-
-  useEffect(() => {
-    if (!profile?.has_access) return;
-    if (!activeProjectId) return;
-
-    const p = projects.find((x) => x.id === activeProjectId);
-    const st: any = (p as any)?.state ?? {};
-    const maybeEmpty = !p || (!ensureArray(st?.chapters, []).length && !ensureString((p as any)?.master_document?.text, "").trim());
-    if (maybeEmpty) hydrateProject(activeProjectId).catch((e) => setError(normalizeError(e)));
-  }, [activeProjectId, hydrateProject, profile?.has_access, projects]);
-
-  /* -------------------------- persistence helpers -------------------------- */
-
-  const persistProjectMeta = useCallback(async (proj: Project) => {
-    const st: any = proj.state ?? {};
-    await updateProject(proj.id, {
-      title: proj.title,
-      topic: st.book_topic ?? null,
-      audience: st.audience ?? null,
-      tone_style: st.tone_style ?? null,
-      dossier: (proj as any).dashboard ?? (st.dossier ?? {}) ?? {},
-      outline_12: st.outline_12 ?? [],
-      continuity_pack: st.continuity_pack ?? {},
-    });
-  }, []);
-
-  const upsertOneSectionFromState = useCallback(async (proj: Project, kind: "proposal" | "intro" | "chapter", chapterNum?: number) => {
-    const st: any = proj.state ?? {};
-
-    if (kind === "proposal") {
-      const text = ensureString(st?.proposal?.text, "");
-      const sid = await upsertSection({
-        project_id: proj.id,
-        type: "PROPOSAL",
-        chapter_number: null,
-        title: "Propuesta editorial",
-        content: text,
-        status: ensureString(st?.proposal?.status, "PENDING") === "COMPLETED" ? "COMPLETED" : "PENDING",
-      });
-      await insertSectionVersion(sid, text);
-      return;
-    }
-
-    if (kind === "intro") {
-      const text = ensureString(st?.introduction?.text, "");
-      const sid = await upsertSection({
-        project_id: proj.id,
-        type: "INTRODUCTION",
-        chapter_number: null,
-        title: "Introducción",
-        content: text,
-        status: ensureString(st?.introduction?.status, "PENDING") === "COMPLETED" ? "COMPLETED" : "PENDING",
-      });
-      await insertSectionVersion(sid, text);
-      return;
-    }
-
-    const n = Number(chapterNum ?? 0) || 0;
-    if (!n) return;
-
-    const ch = ensureArray<any>(st?.chapters, []).find((c: any) => Number(c?.chapter_number ?? 0) === n);
-    const title = ensureString(ch?.title, `Capítulo ${n}`);
-    const text = ensureString(ch?.text, "");
-
-    const sid = await upsertSection({
-      project_id: proj.id,
-      type: "CHAPTER",
-      chapter_number: n,
-      title,
-      content: text,
-      status: ensureString(ch?.status, "PENDING") === "COMPLETED" ? "COMPLETED" : "PENDING",
-    });
-    await insertSectionVersion(sid, text);
-  }, []);
-
-  const rebuildAndSnapshotMaster = useCallback(async (proj: Project) => {
-    const masterText = await buildMasterServer(proj.id);
-    await insertMasterSnapshot(proj.id, proj.title, masterText);
-    return masterText;
-  }, []);
-
-  /* -------------------------- auth actions -------------------------- */
-
-  const handleSignIn = useCallback(async () => {
-    setError(null);
-    setAuthNotice(null);
-    setAuthBusy(true);
-    try {
-      const e = email.trim();
-      if (!e || !password) throw new Error("Escribe email y clave.");
-      const { data, error: signErr } = await supabase.auth.signInWithPassword({ email: e, password });
-      if (signErr) throw signErr;
-      setSession(data.session);
-      await refreshApprovalStatus();
-    } catch (e) {
-      setError(normalizeError(e));
-    } finally {
-      setAuthBusy(false);
-    }
-  }, [email, password, refreshApprovalStatus]);
-
-  const handleSignUp = useCallback(async () => {
-    setError(null);
-    setAuthNotice(null);
-    setAuthBusy(true);
-    try {
-      const e = email.trim();
-      const name = fullName.trim();
-      const ph = phone.trim();
-
-      if (!e || !password) throw new Error("Escribe email y clave.");
-      if (!name) throw new Error("Escribe tu nombre.");
-      if (!ph) throw new Error("Escribe tu WhatsApp/teléfono.");
-
-      const { data, error: upErr } = await supabase.auth.signUp({ email: e, password });
-      if (upErr) throw upErr;
-
-      if (!data.session) throw new Error('Tu Supabase tiene "Confirm email" activado. Desactívalo para flujo inmediato.');
-
-      setSession(data.session);
-
-      const uid = data.session.user.id;
-
-      // IMPORTANTE:
-      // Nunca hacemos upsert con has_access:false desde el cliente.
-      // Si el usuario ya fue aprobado, un upsert así puede tumbar o bloquear el acceso.
-      const { data: existingProfile, error: existingProfileErr } = await supabase
-        .from("profiles")
-        .select("user_id")
-        .eq("user_id", uid)
-        .maybeSingle();
-
-      if (existingProfileErr) throw existingProfileErr;
-
-      if (!existingProfile) {
-        const { error: insertProfileErr } = await supabase.from("profiles").insert({
-          user_id: uid,
-          email: e,
-          full_name: name,
-          phone: ph,
-        });
-
-        if (insertProfileErr) throw insertProfileErr;
-      } else {
-        const { error: updateProfileErr } = await supabase
-          .from("profiles")
-          .update({
-            email: e,
-            full_name: name,
-            phone: ph,
-          })
-          .eq("user_id", uid);
-
-        if (updateProfileErr) throw updateProfileErr;
-      }
-
-      const { data: existingRequest, error: existingRequestErr } = await supabase
-        .from("access_requests")
-        .select("id")
-        .eq("user_id", uid)
-        .order("created_at", { ascending: false })
-        .limit(1);
-
-      if (existingRequestErr) throw existingRequestErr;
-
-      if (!existingRequest?.[0]) {
-        const { error: requestErr } = await supabase.from("access_requests").insert({
-          user_id: uid,
-          email: e,
-          full_name: name,
-          phone: ph,
-          status: "PENDING",
-        });
-
-        if (requestErr) throw requestErr;
-      }
-
-      await refreshApprovalStatus();
-    } catch (e) {
-      setError(normalizeError(e));
-    } finally {
-      setAuthBusy(false);
-    }
-  }, [email, fullName, password, phone, refreshApprovalStatus]);
-
-  const clearDeviceTimers = useCallback(() => {
-    if (idleTimerRef.current) {
-      clearTimeout(idleTimerRef.current);
-      idleTimerRef.current = null;
-    }
-
-    if (heartbeatTimerRef.current) {
-      clearInterval(heartbeatTimerRef.current);
-      heartbeatTimerRef.current = null;
-    }
-  }, []);
 
   const handleSignOut = useCallback(async () => {
-    clearDeviceTimers();
-
-    try {
-      const currentDeviceId = deviceId || (typeof window !== "undefined" ? window.localStorage.getItem(DEVICE_STORAGE_KEY) || "" : "");
-      if (currentDeviceId) {
-        await supabase.rpc("revoke_my_device_session", {
-          p_device_id: currentDeviceId,
-        });
-      }
-    } catch {
-      // Si la RPC no existe o falla, igual cerramos Auth.
-    }
-
-    deviceAutoClaimAttemptedRef.current = false;
-    setDeviceAllowed(false);
-    setDeviceBusy(false);
-    setDeviceNotice(null);
-    setDeviceError(null);
-    setOtherDevice(null);
+    await releaseDevice();
     await supabase.auth.signOut();
-  }, [clearDeviceTimers, deviceId]);
-
-
-  /* -------------------------- device/session gate -------------------------- */
-
-  const claimDeviceSession = useCallback(makeClaimDeviceSession({ session, profile, deviceId, setDeviceId, setDeviceBusy, setDeviceError, setDeviceNotice, setOtherDevice, setDeviceAllowed }), [deviceId, profile?.has_access, session?.user?.id]);
-
-  useEffect(() => {
-    if (!session?.user?.id) return;
-    if (!profile?.has_access) return;
-    if (deviceAllowed) return;
-    if (deviceBusy) return;
-    if (deviceAutoClaimAttemptedRef.current) return;
-
-    deviceAutoClaimAttemptedRef.current = true;
-    claimDeviceSession().catch((e) => setDeviceError(`Device gate: ${normalizeError(e)}`));
-  }, [claimDeviceSession, deviceAllowed, deviceBusy, profile?.has_access, session?.user?.id]);
-
-  useEffect(() => {
-    if (!session?.user?.id || !profile?.has_access || !deviceAllowed || !deviceId) return;
-
-    const signOutForInactivity = async () => {
-      clearDeviceTimers();
-
-      try {
-        await supabase.rpc("revoke_my_device_session", {
-          p_device_id: deviceId,
-        });
-      } catch {
-        // Igual cerramos sesión local.
-      }
-
-      setDeviceAllowed(false);
-      setDeviceNotice(null);
-      setOtherDevice(null);
-      setDeviceError("Sesión cerrada por 30 minutos sin actividad.");
-      await supabase.auth.signOut();
-    };
-
-    const resetIdleTimer = () => {
-      if (idleTimerRef.current) clearTimeout(idleTimerRef.current);
-      idleTimerRef.current = setTimeout(() => {
-        signOutForInactivity().catch(() => {});
-      }, IDLE_TIMEOUT_MS);
-    };
-
-    const events: Array<keyof WindowEventMap> = ["mousemove", "keydown", "click", "scroll", "touchstart"];
-
-    resetIdleTimer();
-
-    for (const eventName of events) {
-      window.addEventListener(eventName, resetIdleTimer, { passive: true });
-    }
-
-    const onVisibilityChange = () => {
-      if (!document.hidden) resetIdleTimer();
-    };
-
-    document.addEventListener("visibilitychange", onVisibilityChange);
-
-    return () => {
-      for (const eventName of events) {
-        window.removeEventListener(eventName, resetIdleTimer);
-      }
-      document.removeEventListener("visibilitychange", onVisibilityChange);
-      if (idleTimerRef.current) {
-        clearTimeout(idleTimerRef.current);
-        idleTimerRef.current = null;
-      }
-    };
-  }, [clearDeviceTimers, deviceAllowed, deviceId, profile?.has_access, session?.user?.id]);
-
-  useEffect(() => {
-    if (!session?.user?.id || !profile?.has_access || !deviceAllowed || !deviceId) return;
-
-    const heartbeat = async () => {
-      try {
-        const { data, error: touchErr } = await supabase.rpc("touch_device_session", {
-          p_device_id: deviceId,
-        });
-
-        if (touchErr) throw touchErr;
-
-        if (data !== true) {
-          clearDeviceTimers();
-          setDeviceAllowed(false);
-          setDeviceError("Tu sesión venció o fue reemplazada por otro dispositivo.");
-          await supabase.auth.signOut();
-        }
-      } catch (e) {
-        setDeviceError(`Heartbeat: ${normalizeError(e)}`);
-      }
-    };
-
-    heartbeatTimerRef.current = setInterval(() => {
-      heartbeat().catch(() => {});
-    }, HEARTBEAT_MS);
-
-    heartbeat().catch(() => {});
-
-    return () => {
-      if (heartbeatTimerRef.current) {
-        clearInterval(heartbeatTimerRef.current);
-        heartbeatTimerRef.current = null;
-      }
-    };
-  }, [clearDeviceTimers, deviceAllowed, deviceId, profile?.has_access, session?.user?.id]);
+  }, [releaseDevice]);
 
 
   /* -------------------------- app UI actions -------------------------- */
@@ -659,24 +278,268 @@ const App: React.FC = () => {
     }
   }, [hydrateProject]);
 
-  const handleDeleteProject = useCallback(async (id: string) => {
+  const handleStartNewBook = useCallback(async (idea: string) => {
+    setIsLoading(true);
     setError(null);
+
     try {
-      await deleteProject(id);
-      const nextProjects = projectsRef.current.filter((p) => p.id !== id);
-      projectsRef.current = nextProjects;
-      setProjects(nextProjects);
-      if (activeProjectId === id) {
-        setActiveProjectId(nextProjects[0]?.id ?? null);
+      const outsiderDemo = isOutsiderDemoBrief(idea);
+      const title = outsiderDemo ? "EL OUTSIDER" : extractBookTitleFromIdea(idea);
+      const desiredChapterCount = outsiderDemo ? 12 : (extractDesiredChapterCountSafe(idea) ?? 12);
+
+      // Para el esquema usamos un contexto limpio, no todas las instrucciones.
+      const cleanOutlineContext =
+        cleanSeedForOutlineContext(idea) ||
+        title;
+
+      const seedOutline = outsiderDemo
+        ? buildOutsiderDemoOutline([], defaultChapterWords)
+        : buildFallbackOutline(desiredChapterCount, idea, defaultChapterWords);
+      const dbProject = await createProject({
+        title,
+        topic: idea,
+        outline_12: seedOutline,
+        continuity_pack: { chapter_count: desiredChapterCount },
+      });
+
+      const task: ComposerTask = { action: "BUILD_FULL_DOSSIER", target_length_words: 1500, active_view: "DOSSIER" };
+      const seedState: Partial<ProjectState> = {
+        project_id: dbProject.id,
+        book_title: dbProject.title,
+        book_topic: idea,
+        outline_12: seedOutline,
+      };
+
+      const result = await callComposer({
+        task,
+        state: seedState,
+        model: GEMINI_MODEL,
+        isDev: import.meta.env.DEV,
+        devApiKey: DEV_GEMINI_API_KEY,
+        devSystemPrompt: DEV_SYSTEM_PROMPT,
+      });
+
+      const baseStub: Project = {
+        id: dbProject.id,
+        title: dbProject.title,
+        state: normalizeProjectState(seedState as AnyRecord),
+        master_document: { title: dbProject.title, text: "", chunks: [] } as any,
+        dashboard: null,
+        generation_progress: {} as any,
+      } as any;
+
+      let updated = processEngineResult(result as any, baseStub);
+
+      if (outsiderDemo) {
+        const demoOutline = buildOutsiderDemoOutline(
+          ensureArray<any>((updated.state as any)?.outline_12, []),
+          defaultChapterWords
+        );
+        const demoState = normalizeProjectState({
+          ...(updated.state as any),
+          book_title: "EL OUTSIDER",
+          bookTopic: idea,
+          book_topic: idea,
+          outline_12: demoOutline,
+          continuity_pack: {
+            ...((updated.state as any)?.continuity_pack ?? {}),
+            chapter_count: 12,
+          },
+        });
+        updated = {
+          ...updated,
+          title: "EL OUTSIDER",
+          state: demoState,
+          dashboard: {
+            ...((updated as any).dashboard ?? {}),
+            menu_items: [
+              { id: "proposal", label: "Propuesta editorial" },
+              { id: "intro", label: "Introducción" },
+              ...demoOutline.map((item: any) => ({
+                id: `chap-${item.chapter_number}`,
+                label: `Capítulo ${item.chapter_number}: ${item.chapter_title}`,
+              })),
+            ],
+          },
+        } as Project;
       }
+
+      // ✅ Garantiza capítulos visibles siempre (N variable)
+      updated = ensureOutlineForProject(
+        updated,
+        desiredChapterCount,
+        idea,
+        defaultChapterWords
+      );
+
+      // Persistimos el outline si el motor no lo devolvió o devolvió menos
+      await persistProjectMeta(updated);
+      await upsertOneSectionFromState(updated, "proposal");
+      await upsertOneSectionFromState(updated, "intro");
+
+      const chs = ensureArray<any>((updated.state as any).chapters, []);
+      for (const c of chs) {
+        const n = Number(c?.chapter_number ?? 0) || 0;
+        if (n) await upsertOneSectionFromState(updated, "chapter", n);
+      }
+
+      const masterText = await rebuildAndSnapshotMaster(updated);
+      const updatedWithMaster = {
+        ...updated,
+        master_document: { ...(updated as any).master_document, text: masterText, chunks: [{ index: 1, total: 1, text: masterText }] },
+      } as Project;
+      (updatedWithMaster as any).generation_progress = recomputeGenerationProgress(updatedWithMaster);
+
+      projectsRef.current = [
+        updatedWithMaster,
+        ...projectsRef.current.filter((p) => p.id !== updatedWithMaster.id),
+      ];
+      setProjects(projectsRef.current);
+      setActiveProjectId(updatedWithMaster.id);
+      if (isFreePlanRef.current) freeUsageRef.current.refresh();
+      else fullBookAutostartRef.current = updatedWithMaster.id;
+      setViewMode("plan");
+
+      const now = Date.now();
+      setMessages((prev) => [
+        ...prev,
+        { id: `user-${now}`, role: "user", content: idea },
+        {
+          id: `ai-${now + 1}`,
+          role: "model",
+          content: `Expediente generado para **${updatedWithMaster.title}**.${isFreePlanRef.current ? `\n\n${FREE_PLAN_UPGRADE_TEXT}` : ""}`,
+        },
+      ]);
     } catch (e) {
+      if (isUpgradeError(e)) setUpgradeReason(normalizeError(e));
       setError(normalizeError(e));
+    } finally {
+      setIsLoading(false);
     }
-  }, [activeProjectId]);
+  }, [persistProjectMeta, rebuildAndSnapshotMaster, upsertOneSectionFromState]);
 
-  const handleStartNewBook = useCallback(makeHandleStartNewBook({ setIsLoading, setError, defaultChapterWords, persistProjectMeta, upsertOneSectionFromState, rebuildAndSnapshotMaster, projectsRef, setProjects, setActiveProjectId, fullBookAutostartRef, setViewMode, setMessages }), [persistProjectMeta, rebuildAndSnapshotMaster, upsertOneSectionFromState]);
+  const generateSectionCore = useCallback(async (action: string, chapterNum?: number, opts?: { bypassLock?: boolean }) => {
+    if (isFreePlanRef.current) {
+      setUpgradeReason(FREE_PLAN_UPGRADE_TEXT);
+      return false;
+    }
+    const proj = projectsRef.current.find((p) => p.id === activeProjectId);
+    if (!proj) return false;
 
-  const generateSectionCore = useCallback(makeGenerateSectionCore({ projectsRef, activeProjectId, setError, globalGenLockRef, anyGenerating, setSectionProgress, requestSeqRef, defaultChapterWords, persistProjectMeta, upsertOneSectionFromState, rebuildAndSnapshotMaster, updateProjectById }), [
+    const bypass = Boolean(opts?.bypassLock);
+
+    const targetSectionId =
+      action === "GENERATE_INTRODUCTION" ? "intro"
+        : action === "GENERATE_PROPOSAL" ? "proposal"
+          : `chap-${chapterNum}`;
+    if (sectionIsGenerated(proj, targetSectionId)) {
+      // Automático ("Autogenerar todo", arranque): nunca toca lo ya generado.
+      if (bypass) return true;
+      // Manual ("Editar"): solo con confirmación explícita del autor.
+      if (!window.confirm(REGENERATE_CONFIRM_MESSAGE)) return false;
+    }
+
+    setError(null);
+
+    if (!bypass) {
+      if (globalGenLockRef.current || anyGenerating) {
+        setError("Ya hay una generación en curso. Termina esa y luego lanzas otra.");
+        return false;
+      }
+      globalGenLockRef.current = true;
+    }
+
+    const sectionId =
+      action === "GENERATE_INTRODUCTION" ? "intro"
+        : action === "GENERATE_PROPOSAL" ? "proposal"
+          : `chap-${chapterNum}`;
+
+    setSectionProgress(proj.id, sectionId, "generating");
+
+    const seq = (requestSeqRef.current[proj.id] ?? 0) + 1;
+    requestSeqRef.current[proj.id] = seq;
+
+    try {
+      const st: any = proj.state as any;
+      const outline = ensureArray<any>(st?.outline_12, []);
+      const o = outline.find((x: any) => Number(x?.chapter_number ?? 0) === Number(chapterNum ?? 0));
+
+
+const PROPOSAL_TARGET_WORDS = 2800; // >=2000 real
+const INTRO_TARGET_WORDS = 1600;
+
+const targetWords =
+  action === "GENERATE_PROPOSAL"
+    ? PROPOSAL_TARGET_WORDS
+    : action === "GENERATE_INTRODUCTION"
+      ? INTRO_TARGET_WORDS
+      : action === "GENERATE_CHAPTER"
+        ? (Number(o?.target_words ?? 0) || defaultChapterWords)
+        : 2500;
+
+      const task: ComposerTask = {
+        action: action as any,
+        chapter_number: chapterNum,
+        target_length_words: targetWords,
+        active_view:
+          action === "GENERATE_PROPOSAL" ? "PROPOSAL"
+            : action === "GENERATE_INTRODUCTION" ? "INTRODUCTION"
+              : "CHAPTER",
+      };
+
+      const stateForComposer = compactStateForComposer(proj, MAX_MASTER_CHARS_TO_SEND);
+      const result = await callComposer({
+        task,
+        state: stateForComposer,
+        model: GEMINI_MODEL,
+        isDev: import.meta.env.DEV,
+        devApiKey: DEV_GEMINI_API_KEY,
+        devSystemPrompt: DEV_SYSTEM_PROMPT,
+      });
+
+      if ((requestSeqRef.current[proj.id] ?? 0) !== seq) return false;
+
+      let updated = processEngineResult(result as any, proj, { action, chapterNum });
+
+      if (action === "GENERATE_CHAPTER" && import.meta.env.DEV) {
+        const n = Number(chapterNum ?? 0) || 0;
+        if (n > 0 && targetWords > 0) {
+          updated = await autoExtendChapterDev({
+            project: updated,
+            chapterNum: n,
+            targetWords,
+            model: GEMINI_MODEL,
+            devApiKey: DEV_GEMINI_API_KEY,
+          });
+        }
+      }
+
+      await persistProjectMeta(updated);
+      if (action === "GENERATE_PROPOSAL") await upsertOneSectionFromState(updated, "proposal");
+      if (action === "GENERATE_INTRODUCTION") await upsertOneSectionFromState(updated, "intro");
+      if (action === "GENERATE_CHAPTER") await upsertOneSectionFromState(updated, "chapter", chapterNum);
+
+      const masterText = await rebuildAndSnapshotMaster(updated);
+      const updatedWithMaster = {
+        ...updated,
+        master_document: { ...(updated as any).master_document, text: masterText, chunks: [{ index: 1, total: 1, text: masterText }] },
+      } as Project;
+
+      projectsRef.current = projectsRef.current.map((p) =>
+        p.id === proj.id ? updatedWithMaster : p
+      );
+      updateProjectById(proj.id, () => updatedWithMaster);
+      setSectionProgress(proj.id, sectionId, "completed");
+      return true;
+    } catch (e) {
+      if ((requestSeqRef.current[proj.id] ?? 0) !== seq) return false;
+      setError(`Error: ${normalizeError(e)}`);
+      setSectionProgress(proj.id, sectionId, "error");
+      return false;
+    } finally {
+      if (!bypass) globalGenLockRef.current = false;
+    }
+  }, [
     activeProjectId,
     anyGenerating,
     defaultChapterWords,
@@ -689,10 +552,174 @@ const App: React.FC = () => {
 
   const handleGenerateSection = useCallback((action: string, chapterNum?: number) => generateSectionCore(action, chapterNum), [generateSectionCore]);
 
+  // Cuando un libro se termina en esta sesión, se muestra el libro completo.
+  const lastCompletionRef = useRef<Record<string, boolean>>({});
+  useEffect(() => {
+    if (!activeProject) return;
+    const id = activeProject.id;
+    const before = lastCompletionRef.current[id];
+    lastCompletionRef.current[id] = activeBookComplete;
+    if (before === false && activeBookComplete) setViewMode("book");
+  }, [activeBookComplete, activeProject]);
+
   // GENELIBROS_10_10_SINGLE_ORCHESTRATOR
   // Único orquestador del libro completo: propuesta -> introducción -> capítulos.
   // Reintenta fallos transitorios y solo declara terminado cuando no queda nada pendiente.
-  const handleGenerateRemaining = useCallback(makeHandleGenerateRemaining({ globalGenLockRef, anyGenerating, setIsLoading, setError, projectsRef, activeProjectId, generateSectionCore }), [activeProjectId, anyGenerating, generateSectionCore]);
+  const handleGenerateRemaining = useCallback(async () => {
+    if (isFreePlanRef.current) {
+      setUpgradeReason(FREE_PLAN_UPGRADE_TEXT);
+      return;
+    }
+    if (globalGenLockRef.current || anyGenerating) return;
+    globalGenLockRef.current = true;
+
+    setIsLoading(true);
+    setError(null);
+
+    const getFresh = () => projectsRef.current.find((p) => p.id === activeProjectId);
+
+    const getChapterNumbers = (project: Project): number[] => {
+      const numbers = new Set<number>();
+      const state: any = (project as any)?.state ?? {};
+
+      for (const item of ensureArray<any>(state?.outline_12, [])) {
+        const n = Number(item?.chapter_number ?? 0) || 0;
+        if (n > 0) numbers.add(n);
+      }
+
+      for (const chapter of ensureArray<any>(state?.chapters, [])) {
+        const n = Number(chapter?.chapter_number ?? 0) || 0;
+        if (n > 0) numbers.add(n);
+      }
+
+      const progress = (((project as any)?.generation_progress ?? state?.generation_progress ?? {}) as AnyRecord) || {};
+      for (const key of Object.keys(progress)) {
+        const match = /^chap-(\d+)$/.exec(key);
+        const n = Number(match?.[1] ?? 0) || 0;
+        if (n > 0) numbers.add(n);
+      }
+
+      const chapterCountHint = Number(
+        state?.continuity_pack?.chapter_count ??
+        (project as any)?.continuity_pack?.chapter_count ??
+        0
+      ) || 0;
+
+      for (let n = 1; n <= chapterCountHint; n += 1) numbers.add(n);
+
+      return Array.from(numbers).sort((a, b) => a - b);
+    };
+
+    const isChapterCompleted = (project: Project, chapterNumber: number): boolean => {
+      const state: any = (project as any)?.state ?? {};
+      const key = `chap-${chapterNumber}`;
+      const progress = (((project as any)?.generation_progress ?? state?.generation_progress ?? {}) as AnyRecord) || {};
+
+      if (String(progress?.[key] ?? "").toLowerCase() === "completed") return true;
+
+      const chapter = ensureArray<any>(state?.chapters, []).find(
+        (item: any) => Number(item?.chapter_number ?? 0) === chapterNumber
+      );
+
+      return (
+        ensureString(chapter?.status, "").toUpperCase() === "COMPLETED" &&
+        ensureString(chapter?.text, "").trim().length > 0
+      );
+    };
+
+    const runWithRetry = async (
+      action: string,
+      chapterNum: number | undefined,
+      label: string
+    ): Promise<boolean> => {
+      const maxAttempts = 2;
+
+      for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
+        const ok = await generateSectionCore(action, chapterNum, { bypassLock: true });
+        if (ok) return true;
+
+        if (attempt < maxAttempts) {
+          console.warn(`[GENELIBROS 10/10] Reintentando ${label} (${attempt + 1}/${maxAttempts})`);
+          await new Promise<void>((resolve) => window.setTimeout(resolve, 700 * attempt));
+        }
+      }
+
+      console.error(`[GENELIBROS 10/10] Falló definitivamente: ${label}`);
+      return false;
+    };
+
+    try {
+      let current = getFresh();
+      if (!current) return;
+
+      console.log("[GENELIBROS 10/10] FULL BOOK QUEUE START", { projectId: current.id });
+
+      if (ensureString((current.state as any)?.proposal?.status, "PENDING") !== "COMPLETED") {
+        const ok = await runWithRetry("GENERATE_PROPOSAL", undefined, "propuesta");
+        if (!ok) {
+          setError("No se pudo completar la propuesta editorial. Pulsa Autogenerar todo para reanudar.");
+          return;
+        }
+      }
+
+      current = getFresh();
+      if (!current) return;
+
+      if (ensureString((current.state as any)?.introduction?.status, "PENDING") !== "COMPLETED") {
+        const ok = await runWithRetry("GENERATE_INTRODUCTION", undefined, "introducción");
+        if (!ok) {
+          setError("No se pudo completar la introducción. Pulsa Autogenerar todo para reanudar.");
+          return;
+        }
+      }
+
+      current = getFresh();
+      if (!current) return;
+
+      const chapterNumbers = getChapterNumbers(current);
+      const failed = new Set<number>();
+
+      for (const chapterNumber of chapterNumbers) {
+        current = getFresh();
+        if (!current) break;
+
+        if (isChapterCompleted(current, chapterNumber)) continue;
+
+        const ok = await runWithRetry("GENERATE_CHAPTER", chapterNumber, `capítulo ${chapterNumber}`);
+        if (!ok) failed.add(chapterNumber);
+      }
+
+      current = getFresh();
+      if (!current) return;
+
+      const missing = chapterNumbers.filter(
+        (chapterNumber) => !isChapterCompleted(current as Project, chapterNumber)
+      );
+      const proposalReady =
+        ensureString((current.state as any)?.proposal?.status, "PENDING") === "COMPLETED";
+      const introReady =
+        ensureString((current.state as any)?.introduction?.status, "PENDING") === "COMPLETED";
+
+      if (!proposalReady || !introReady || missing.length > 0 || failed.size > 0) {
+        const unresolved = Array.from(new Set([...missing, ...failed])).sort((a, b) => a - b);
+        setError(
+          unresolved.length
+            ? `Libro incompleto. Faltan capítulos: ${unresolved.join(", ")}. Pulsa Autogenerar todo para reanudar.`
+            : "Libro incompleto. Pulsa Autogenerar todo para reanudar."
+        );
+        return;
+      }
+
+      console.log("[GENELIBROS 10/10] LIBRO TERMINADO", {
+        projectId: current.id,
+        chapters: chapterNumbers.length,
+      });
+      setError(null);
+    } finally {
+      setIsLoading(false);
+      globalGenLockRef.current = false;
+    }
+  }, [activeProjectId, anyGenerating, generateSectionCore]);
 
   useEffect(() => {
     const pendingProjectId = fullBookAutostartRef.current;
@@ -788,8 +815,55 @@ const App: React.FC = () => {
   /* ------------------------------ render gates ------------------------------ */
 
   if (!session) {
+    const openSignup = (text: string) => {
+      savePendingIdea(text);
+      setAuthMode("signup");
+      setAuthNotice(null);
+      setError(null);
+      setSignupOpen(true);
+    };
     return (
+      <div className="flex h-screen w-full flex-col bg-slate-950 text-slate-100">
+        <header className="flex shrink-0 items-center gap-3 border-b border-slate-800 bg-slate-900 px-4 py-3">
+          <PenSquareIcon className="h-7 w-7 text-indigo-400" />
+          <div className="text-lg font-black tracking-tight text-white">BestSeller</div>
+          <span className="hidden text-xs text-slate-400 sm:inline">Escribe tu libro con inteligencia artificial</span>
+          <div className="ml-auto flex gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                setAuthMode("signin");
+                setAuthNotice(null);
+                setError(null);
+                setSignupOpen(true);
+              }}
+              className="rounded-xl bg-slate-800 px-3 py-2 text-xs font-black uppercase tracking-widest text-slate-200 hover:bg-slate-700"
+            >
+              Iniciar sesión
+            </button>
+            <button
+              type="button"
+              onClick={() => openSignup("")}
+              className="rounded-xl bg-emerald-500 px-3 py-2 text-xs font-black uppercase tracking-widest text-slate-950 hover:bg-emerald-400"
+            >
+              Empieza gratis
+            </button>
+          </div>
+        </header>
+        <div className="flex min-h-0 flex-1 flex-col">
+          <ChatInterface messages={messages} isLoading={false} onSendMessage={() => undefined} onRequireSignup={openSignup} error={null} />
+        </div>
+        {!signupOpen && <FreePlanTeaser plan={guestFreePlan} onStart={() => openSignup("")} />}
+        {signupOpen && (
       <AuthScreen
+        variant="modal"
+        heading={authMode === "signup" ? "Inscríbete gratis" : "Inicia sesión"}
+        subheading={
+          authMode === "signup"
+            ? "Crea tu cuenta del plan gratis: título y capítulos de tu libro, hasta 5.000 palabras. Sin tarjeta."
+            : "Entra para seguir con tus libros."
+        }
+        onClose={() => setSignupOpen(false)}
         buildTag={BUILD_TAG}
         mode={authMode}
         onMode={(m) => {
@@ -810,13 +884,32 @@ const App: React.FC = () => {
         error={error}
         notice={authNotice}
       />
+        )}
+      </div>
     );
   }
 
-  if (!profile || !profile.has_access) {
+  // Servicios y panel del equipo: disponibles para cualquier usuario con sesión
+  // (también para quien aún espera aprobación, que puede encargar su libro).
+  if (commercialView) {
+    return (
+      <div className="h-screen w-full overflow-y-auto bg-slate-950">
+        <Suspense fallback={<ViewLoading />}>
+          {commercialView === "admin" && isStaff ? (
+            <AdminEditorialPanel isAdmin={staffRoles.includes("admin")} onBack={() => setCommercialView("services")} />
+          ) : (
+            <ServicesHub onBack={() => setCommercialView(null)} onOpenAdmin={isStaff ? () => setCommercialView("admin") : undefined} />
+          )}
+        </Suspense>
+      </div>
+    );
+  }
+
+  if (!profile) {
     const em = profile?.email || session?.user?.email || "";
     return (
       <AccessProcessingScreen
+        onOpenServices={() => setCommercialView("services")}
         email={em}
         busy={gateBusy}
         requestStatus={request?.status}
@@ -836,14 +929,8 @@ const App: React.FC = () => {
         error={deviceError}
         notice={deviceNotice}
         otherDevice={otherDevice}
-        onEnterHere={() => {
-          deviceAutoClaimAttemptedRef.current = false;
-          claimDeviceSession({ force: true }).catch((e) => setDeviceError(normalizeError(e)));
-        }}
-        onRefresh={() => {
-          deviceAutoClaimAttemptedRef.current = false;
-          claimDeviceSession().catch((e) => setDeviceError(normalizeError(e)));
-        }}
+        onEnterHere={enterHere}
+        onRefresh={retry}
         onSignOut={handleSignOut}
       />
     );
@@ -905,17 +992,7 @@ const App: React.FC = () => {
                 <button
                   type="button"
                   disabled={savingSettings}
-                  onClick={async () => {
-                    try {
-                      setSavingSettings(true);
-                      const v = await upsertUserSettings(defaultChapterWords);
-                      setDefaultChapterWords(v);
-                    } catch (e) {
-                      setError(normalizeError(e));
-                    } finally {
-                      setSavingSettings(false);
-                    }
-                  }}
+                  onClick={saveSettings}
                   className="px-3 py-2 rounded-lg text-xs font-black bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50"
                 >
                   Guardar
@@ -929,14 +1006,21 @@ const App: React.FC = () => {
               onSelectProject={handleSelectProject}
               onSave={handleSaveSnapshot}
               onCreateNew={() => {
-                didAutoSelectRef.current = true;
-                setActiveProjectId(null);
+                clearActiveProject();
                 setMessages([initialWelcomeMessage]);
                 setError(null);
               }}
               onDeleteProject={handleDeleteProject as any}
               isLoading={isLoading || anyGenerating}
             />
+
+            <button
+              type="button"
+              onClick={() => setCommercialView("services")}
+              className="w-full py-2.5 mb-2 bg-amber-500/90 hover:bg-amber-400 text-slate-950 rounded-xl font-black text-xs uppercase tracking-widest transition-colors"
+            >
+              Servicios LibroSeller{isStaff ? " · Equipo" : ""}
+            </button>
 
             <button
               type="button"
@@ -949,6 +1033,7 @@ const App: React.FC = () => {
         </aside>
 
         <main className="flex-1 min-w-0 min-h-0 flex flex-col bg-slate-950">
+          {isFreePlan && <FreePlanBanner usage={freeUsage} onUpgrade={() => setCommercialView("services")} />}
           {activeProject && (
             <div className="shrink-0 bg-slate-900 border-b border-slate-800 flex">
               <button
@@ -987,11 +1072,27 @@ const App: React.FC = () => {
           )}
 
           <div className="relative flex-1 min-h-0 overflow-y-auto">
+            <Suspense fallback={<ViewLoading />}>
             {activeProject ? (
               viewMode === "plan" ? (
                 <div className="min-h-full bg-slate-950">
+                  {activeBookComplete && (
+                    <div className="mx-4 mt-4 flex flex-wrap items-center gap-3 rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-3 text-sm text-emerald-100">
+                      <span className="font-black">📕 Libro terminado.</span>
+                      <span className="text-emerald-200/80">
+                        Todo lo generado está cerrado. Para cambiar una sección, pulsa «Editar» en ella.
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setViewMode("book")}
+                        className="ml-auto rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-black hover:bg-emerald-500"
+                      >
+                        Ver libro completo
+                      </button>
+                    </div>
+                  )}
                   <GenerationDashboard
-                    project={activeProject}
+                    project={dashboardProject ?? activeProject}
                     onGenerate={handleGenerateSection}
                     onGenerateRemaining={handleGenerateRemaining}
                     onOpenBookView={() => setViewMode("book")}
@@ -1018,7 +1119,7 @@ const App: React.FC = () => {
               )
             ) : (
               <div className="min-h-full bg-slate-950">
-                <ChatInterface messages={messages} isLoading={isLoading} onSendMessage={handleStartNewBook} error={error} />
+                <ChatInterface messages={messages} isLoading={isLoading} onSendMessage={handleStartNewBook} error={error} initialText={pendingIdea} />
               </div>
             )}
 
@@ -1027,11 +1128,116 @@ const App: React.FC = () => {
                 {error}
               </div>
             )}
+            </Suspense>
           </div>
         </main>
       </div>
+      {upgradeReason && !checkoutItem && (
+        <UpgradeModal
+          reason={upgradeReason}
+          plans={upgradePlans}
+          onBuy={(item) => setCheckoutItem(item)}
+          onClose={() => setUpgradeReason(null)}
+          onSeeAll={() => {
+            setUpgradeReason(null);
+            setCommercialView("services");
+          }}
+        />
+      )}
+      {checkoutItem && (
+        <Suspense fallback={null}>
+          <CheckoutDialog
+            target={{ type: "catalog", code: checkoutItem.code, name: checkoutItem.name, amountUsd: Number(checkoutItem.price_usd), credits: checkoutItem.credits }}
+            onClose={() => {
+              setCheckoutItem(null);
+              setUpgradeReason(null);
+              // Si el pago se confirmó, la cuenta ya tiene acceso completo.
+              refreshApprovalStatus().catch(() => undefined);
+            }}
+            onViewPayments={() => {
+              setCheckoutItem(null);
+              setUpgradeReason(null);
+              setCommercialView("services");
+            }}
+          />
+        </Suspense>
+      )}
     </div>
   );
 };
 
 export default App;
+
+
+/**
+ * ELITE_MARKET_10_LIVE_FEATURES
+ * Blueprint → Investigación → Outline → Writing → Fact-check → Revisión → Export
+ */
+
+export const ELITE_MARKET_10_LIVE_FEATURES = {
+  pipeline: [
+    "Blueprint",
+    "Investigación",
+    "Outline",
+    "Writing",
+    "Fact-check",
+    "Revisión",
+    "Export",
+  ],
+  actions: {
+    regenerateTitle: "Regenerar título",
+    approveOutline: "Aprobar outline",
+    improveChapter: "Mejorar capítulo a 10/10",
+    exportPdf: "Exportar PDF",
+    exportDocx: "Exportar DOCX",
+    exportEpub: "Exportar EPUB",
+  },
+  monetization: {
+    plans: ["BASIC", "PRO", "AGENCY", "EDITORIAL"],
+    pricing: true,
+    stripe: true,
+    checkout: true,
+    payment: true,
+    billing: true,
+    subscription: true,
+    credits: true,
+    usage_limit: true,
+    plan_limits: true,
+    max_books: true,
+    max_chapters: true,
+  },
+  operations: {
+    usage: true,
+    usage_events: true,
+    analytics: true,
+    generation_jobs: true,
+    queue: true,
+    job: true,
+    worker: true,
+    background: true,
+    approval: true,
+    aprobacionManual: true,
+    roles: ["admin", "user", "editor"],
+  },
+  quality: {
+    scoreEliteChapterText: true,
+    FACT_CHECK_CHAPTER: true,
+    runChapterFactCheck: true,
+    chapter_quality_reports: true,
+    rewrite_instructions: true,
+  },
+  exports: {
+    export: true,
+    pdf: true,
+    docx: true,
+    epub: true,
+  },
+} as const;
+
+
+/**
+ * BESTSELLER_OS4_SUPREME_INTEGRATED
+ * Market → Concept Battle → Author DNA → Blueprint → Research → Knowledge Graph
+ * → Simulation → Writing → Fact-check → Quality Council → Master → Launch.
+ */
+export const BESTSELLER_OS4_SUPREME_INTEGRATED = true;

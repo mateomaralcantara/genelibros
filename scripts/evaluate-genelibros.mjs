@@ -97,7 +97,7 @@ if (!args.has("--fast")) {
     if (r.status !== 0) failingLegacy.push(path.basename(f));
   }
 }
-const npmTest = `${scripts.test || ""} ${scripts["test:unit"] || ""}`;
+const npmTest = `${scripts.test || ""} ${scripts["test:unit"] || ""} ${scripts["test:node"] || ""}`;
 
 /* ---------- Seguridad ---------- */
 const secretPatterns = [/AIza[0-9A-Za-z_\-]{30,}/, /sk-[A-Za-z0-9]{32,}/, /eyJ[A-Za-z0-9_\-]{20,}\.[A-Za-z0-9_\-]{20,}\./, /service_role["']?\s*[:=]\s*["']eyJ/];
