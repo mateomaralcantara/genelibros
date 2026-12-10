@@ -8,7 +8,7 @@ export type VercelRequest = {
 
 export type VercelResponse = {
   status(code: number): VercelResponse;
-  json(body: unknown): any;
+  json(body: unknown): unknown;
 };
 
 
@@ -101,7 +101,7 @@ export function canonicalResearchUrl(raw:any){
 export function sourceIntegrityScore(
   source:any
 ){
-  const sourceClassScore:any={
+  const sourceClassScore:unknown={
     A:40,
     B:30,
     C:20,
@@ -138,7 +138,7 @@ export function sourceIntegrityScore(
 
 
 export function uniqueStrings(
-  values:any[]
+  values:unknown[]
 ){
   return Array.from(
     new Set(

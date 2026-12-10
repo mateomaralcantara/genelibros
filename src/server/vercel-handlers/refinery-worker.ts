@@ -67,7 +67,7 @@ function workerSecret(req: any): string {
   return String(match?.[1] || "").trim();
 }
 
-function authorize(req: any) {
+function authorize(req: unknown) {
   const expected = String(
     process.env.REFINERY_WORKER_SECRET ||
       process.env.OS4_WORKER_SECRET ||

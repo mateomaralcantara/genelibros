@@ -30,7 +30,7 @@ export default async function handler(req: any, res: any) {
     const project = projectQuery.data?.[0] || null;
     const owned = Boolean(project && String(project.user_id) === String(user.id));
 
-    let researchJobs:any[] = [];
+    let researchJobs:unknown[] = [];
     let pbiAudits:any[] = [];
     if (owned) {
       const [researchResult,pbiResult] = await Promise.all([

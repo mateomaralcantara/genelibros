@@ -4,7 +4,7 @@ type VercelRequest = {
   query: Record<string, string | string[] | undefined>;
   body?: any;
 };
-type VercelResponse = { status(code: number): VercelResponse; json(body: unknown): any };
+type VercelResponse = { status(code: number): VercelResponse; json(body: unknown): unknown };
 
 import { createClient } from "@supabase/supabase-js";
 import { planMission } from "../../lib/harness/mission.js";

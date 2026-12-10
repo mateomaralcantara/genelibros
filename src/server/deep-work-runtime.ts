@@ -214,7 +214,7 @@ async function generateJson(input: {
         strengths: [],
         risks: [],
       },
-      usage: usageOf(response as any),
+      usage: usageOf(response as unknown),
       model,
     };
   }
@@ -253,7 +253,7 @@ async function generateJson(input: {
       } as any,
     });
 
-    const callUsage = usageOf(response as any);
+    const callUsage = usageOf(response as unknown);
 
     accumulatedUsage = {
       inputTokens:
@@ -777,7 +777,7 @@ export async function repairStep(input: {
       temperature: isGemini3 ? 1.0 : 0.1,
       maxOutputTokens,
       ...(thinkingConfig ? { thinkingConfig } : {}),
-    } as any;
+    } as unknown;
   };
 
   const callModel = async (args: { model: string; prompt: string; maxOutputTokens: number }) => {

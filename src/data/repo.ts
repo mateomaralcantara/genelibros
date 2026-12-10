@@ -107,9 +107,9 @@ export async function createProject(payload: {
   topic?: string;
   audience?: string;
   tone_style?: string;
-  dossier?: any;
-  outline_12?: any[];
-  continuity_pack?: any;
+  dossier?: unknown;
+  outline_12?: unknown[];
+  continuity_pack?: unknown;
 }): Promise<ProjectRow> {
   const uid = await requireUserId();
 

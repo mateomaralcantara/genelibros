@@ -6,7 +6,7 @@ function envUrl() { return process.env.SUPABASE_URL || process.env.VITE_SUPABASE
 function anonKey() { return process.env.SUPABASE_ANON_KEY || process.env.VITE_SUPABASE_ANON_KEY || ""; }
 function serviceKey() { return process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_SECRET_KEY || ""; }
 function bearer(req: any) { return String(String(req.headers?.authorization || "").match(/^Bearer\s+(.+)$/i)?.[1] || "").trim(); }
-async function authenticate(req: any) {
+async function authenticate(req: unknown) {
   const url = envUrl(); const anon = anonKey();
   if (!url || !anon) throw Object.assign(new Error("Faltan SUPABASE_URL/SUPABASE_ANON_KEY."), { statusCode: 500 });
   const token = bearer(req); if (!token) throw Object.assign(new Error("Unauthorized"), { statusCode: 401 });

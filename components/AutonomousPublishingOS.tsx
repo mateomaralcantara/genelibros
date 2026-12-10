@@ -46,7 +46,7 @@ const AutonomousPublishingOS: React.FC<Props> = ({
   onProjectUpdated,
 }) => {
   const [profile, setProfile] = useState<Os4Profile | null>(null);
-  const [qualityReports, setQualityReports] = useState<any[]>([]);
+  const [qualityReports, setQualityReports] = useState<unknown[]>([]);
   const [mode, setMode] = useState<Os4Mode>("SUPERVISED");
   const [targetWords, setTargetWords] = useState(defaultChapterWords || 3000);
   const [authorSamples, setAuthorSamples] = useState("");
@@ -55,9 +55,9 @@ const AutonomousPublishingOS: React.FC<Props> = ({
   const [busy, setBusy] = useState(false);
   const [log, setLog] = useState<Os4PipelineEvent[]>([]);
   const [error, setError] = useState<string | null>(null);
-  const [masterAudit, setMasterAudit] = useState<any>(null);
-  const [publishingPlan, setPublishingPlan] = useState<any>(null);
-  const [launchPlan, setLaunchPlan] = useState<any>(null);
+  const [masterAudit, setMasterAudit] = useState<unknown>(null);
+  const [publishingPlan, setPublishingPlan] = useState<unknown>(null);
+  const [launchPlan, setLaunchPlan] = useState<unknown>(null);
   const [durableJob, setDurableJob] = useState<Os4DurableJob | null>(null);
   const stopRef = useRef(false);
 
@@ -600,7 +600,7 @@ const Action: React.FC<{
   </button>
 );
 
-const JsonPanel: React.FC<{ title: string; value: any }> = ({ title, value }) => (
+const JsonPanel: React.FC<{ title: string; value: unknown }> = ({ title, value }) => (
   <div className="rounded-2xl border border-slate-800 bg-slate-900/70 p-4">
     <div className="text-xs font-black uppercase tracking-widest text-slate-400 mb-3">
       {title}

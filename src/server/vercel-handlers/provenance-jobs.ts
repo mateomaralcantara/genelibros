@@ -30,7 +30,7 @@ function clients() {
   };
 }
 
-async function userOf(req: any) {
+async function userOf(req: unknown) {
   const { auth, db } = clients();
   const token = bearer(req);
   if (!token) throw Object.assign(new Error("Unauthorized"), { status: 401 });

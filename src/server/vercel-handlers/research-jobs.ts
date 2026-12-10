@@ -2,12 +2,12 @@ type VercelRequest = {
   method?: string;
   headers: Record<string, string | string[] | undefined>;
   query: Record<string, string | string[] | undefined>;
-  body?: any;
+  body?: unknown;
 };
 
 type VercelResponse = {
   status(code: number): VercelResponse;
-  json(body: unknown): any;
+  json(body: unknown): unknown;
 };
 
 import { createClient } from "@supabase/supabase-js";

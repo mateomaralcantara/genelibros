@@ -495,7 +495,7 @@ async function processJob(s: ReturnType<typeof serviceClient>, job: AnyRow, work
     result.plan = out.plan;
     result.usage = addUsage(result.usage, out.usage);
     result.models = { ...(result.models || {}), plan: out.model };
-    const id = await artifact(s, job, "PLAN", "DEEP_PLANNER", null, out.plan as any, out.model);
+    const id = await artifact(s, job, "PLAN", "DEEP_PLANNER", null, out.plan as unknown, out.model);
     if (id) result.artifactIds.push(id);
     const next: DeepWorkStep = policy.useContext ? "CONTEXT" : "DRAFT";
     await release(s, job, worker, { version: "11C", step: next, draft_index: 0 }, result, 8);
@@ -523,7 +523,7 @@ async function processJob(s: ReturnType<typeof serviceClient>, job: AnyRow, work
     result.context = out.context;
     result.usage = addUsage(result.usage, out.usage);
     result.models = { ...(result.models || {}), context: out.model };
-    const id = await artifact(s, job, "CONTEXT", "LONG_CONTEXT_ANALYST", null, out.context as any, out.model);
+    const id = await artifact(s, job, "CONTEXT", "LONG_CONTEXT_ANALYST", null, out.context as unknown, out.model);
     if (id) result.artifactIds.push(id);
     await release(s, job, worker, { version: "11C", step: "DRAFT", draft_index: 0 }, result, 14);
     return { step, next: "DRAFT", progress: 14 };
@@ -558,7 +558,7 @@ async function processJob(s: ReturnType<typeof serviceClient>, job: AnyRow, work
     result.council = out.council;
     result.usage = addUsage(result.usage, out.usage);
     result.models = { ...(result.models || {}), critic: out.model };
-    const id = await artifact(s, job, "CRITIC", "CRITIC_COUNCIL", null, out.council as any, out.model);
+    const id = await artifact(s, job, "CRITIC", "CRITIC_COUNCIL", null, out.council as unknown, out.model);
     if (id) result.artifactIds.push(id);
     await release(s, job, worker, { version: "11C", step: "SYNTHESIS" }, result, 60);
     return { step, next: "SYNTHESIS", progress: 60 };
@@ -724,7 +724,7 @@ async function processJob(s: ReturnType<typeof serviceClient>, job: AnyRow, work
     result.quality = quality;
     result.usage = addUsage(result.usage, out.usage);
     result.models = { ...(result.models || {}), quality: out.model };
-    const id = await artifact(s, job, "QUALITY", "DEEP_QUALITY_JUDGE", null, quality as any, out.model);
+    const id = await artifact(s, job, "QUALITY", "DEEP_QUALITY_JUDGE", null, quality as unknown, out.model);
     if (id) result.artifactIds.push(id);
     const next: DeepWorkStep = canRepair ? "REPAIR" : "PERSIST";
     await release(s, job, worker, { version: "11C", step: next }, result, canRepair ? 78 : 96);

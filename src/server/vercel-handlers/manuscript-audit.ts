@@ -27,7 +27,7 @@ function bearer(req: any): string {
   return String(match?.[1] || "").trim();
 }
 
-async function authenticate(req: any) {
+async function authenticate(req: unknown) {
   const url = envUrl();
   const anon = anonKey();
   if (!url || !anon) {
@@ -232,7 +232,7 @@ export default async function handler(req: any, res: any) {
           projectId,
           result,
         );
-      } catch (error: any) {
+      } catch (error: unknown) {
         persistenceWarning =
           "La auditoría terminó, pero no pudo persistirse. Ejecuta sql/refinery-11b-schema.sql.";
       }
