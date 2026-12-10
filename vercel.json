@@ -49,6 +49,30 @@
     {
       "source": "/api/research-worker",
       "destination": "/api/research-intelligence?__route=worker"
+    },
+    {
+      "source": "/api/provenance-bootstrap",
+      "destination": "/api/provenance?__route=bootstrap"
+    },
+    {
+      "source": "/api/provenance-gate",
+      "destination": "/api/provenance?__route=gate"
+    },
+    {
+      "source": "/api/provenance-jobs",
+      "destination": "/api/provenance?__route=jobs"
+    },
+    {
+      "source": "/api/provenance-worker",
+      "destination": "/api/provenance?__route=worker"
+    },
+    {
+      "source": "/api/auth-health",
+      "destination": "/api/provenance?__route=auth-health"
+    },
+    {
+      "source": "/api/chapter-quality-63",
+      "destination": "/api/provenance?__route=chapter-quality"
     }
   ]
 }

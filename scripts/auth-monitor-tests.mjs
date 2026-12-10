@@ -5,7 +5,7 @@ for (const file of [
   "components/AuthConnectionMonitor.tsx",
   "src/lib/auth-monitor/client.ts",
   "src/server/vercel-handlers/auth-health.ts",
-  "api/auth-health.ts",
+  "api/provenance.ts",
 ]) assert.ok(fs.existsSync(file), `Falta ${file}`);
 
 const component = fs.readFileSync("components/AuthConnectionMonitor.tsx","utf8");

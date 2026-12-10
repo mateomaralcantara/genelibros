@@ -8,9 +8,7 @@ const must = [
   "src/server/vercel-handlers/provenance-jobs.ts",
   "src/server/vercel-handlers/provenance-worker.ts",
   "src/server/vercel-handlers/provenance-gate.ts",
-  "api/provenance-jobs.ts",
-  "api/provenance-worker.ts",
-  "api/provenance-gate.ts",
+  "api/provenance.ts",
   "sql/provenance-12b-engine.sql",
 ];
 

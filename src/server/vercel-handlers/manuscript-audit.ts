@@ -3,7 +3,7 @@ import { auditManuscript } from "../../server/refinery-runtime.js";
 import type {
   ManuscriptAuditMode,
   ManuscriptChapterInput,
-} from "../../lib/refinery/types";
+} from "../../lib/refinery/types.js";
 import { guardPaidRequest, respondGuardError } from "../request-guard.js";
 
 export const maxDuration = 300;

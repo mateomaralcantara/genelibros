@@ -2,7 +2,7 @@ import {
   classifyChapterQuality,
   GENELIBROS_MAX_AUTO_IMPROVEMENTS,
   type ChapterQualityState,
-} from "../../lib/chapter-quality-policy";
+} from "../../lib/chapter-quality-policy.js";
 
 export interface QualityEvaluation {
   score: number;

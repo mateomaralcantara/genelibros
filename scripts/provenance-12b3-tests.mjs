@@ -5,7 +5,7 @@ for (const file of [
   "components/LegacyManuscriptBootstrap12B3.tsx",
   "src/lib/provenance-bibliography/bootstrap-client.ts",
   "src/server/vercel-handlers/provenance-bootstrap.ts",
-  "api/provenance-bootstrap.ts",
+  "api/provenance.ts",
 ]) assert.ok(fs.existsSync(file),`Falta ${file}`);
 
 const ui=fs.readFileSync("components/LegacyManuscriptBootstrap12B3.tsx","utf8");

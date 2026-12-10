@@ -1,5 +1,5 @@
 import { createClient } from "@supabase/supabase-js";
-import { Os4ServerAgent, runOs4ServerAgent, Os4RuntimeResponse, writeOs4Chapter } from "./os4-runtime";
+import { Os4ServerAgent, runOs4ServerAgent, Os4RuntimeResponse, writeOs4Chapter } from "./os4-runtime.js";
 
 
 

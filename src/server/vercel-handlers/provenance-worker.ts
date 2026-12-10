@@ -1,5 +1,5 @@
 import { createClient } from "@supabase/supabase-js";
-import { runProvenanceAudit } from "../provenance-bibliography-runtime";
+import { runProvenanceAudit } from "../provenance-bibliography-runtime.js";
 
 const url =
   process.env.SUPABASE_URL ||
