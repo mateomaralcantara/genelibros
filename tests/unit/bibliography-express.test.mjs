@@ -55,3 +55,7 @@ test("docx: un manuscrito con títulos de Word se divide en capítulos", () => {
 test("docx: rechaza archivos que no son .docx", () => {
   assert.throws(() => readDocxText(Buffer.from("esto no es un zip, solo texto plano de relleno....")), /docx/i);
 });
+test("docx: la negrita **x** no deja asteriscos sueltos", () => {
+  const back = readDocxText(markdownToDocx("> Requiere **revisión humana** y *cursiva*."));
+  assert.equal(back, "Requiere revisión humana y cursiva.");
+});

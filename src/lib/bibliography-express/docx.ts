@@ -75,12 +75,14 @@ export function readDocxText(buf: Uint8Array): string {
   return lines.join("\n");
 }
 
-/** Convierte *cursiva* en runs de Word. */
+/** Convierte **negrita** y *cursiva* en runs de Word. */
 function runs(text: string): string {
-  return text.split(/(\*[^*]+\*)/).filter(Boolean).map((seg) => {
-    const it = /^\*[^*]+\*$/.test(seg);
-    const t = it ? seg.slice(1, -1) : seg;
-    return `<w:r>${it ? "<w:rPr><w:i/></w:rPr>" : ""}<w:t xml:space="preserve">${escapeXml(t)}</w:t></w:r>`;
+  return text.split(/(\*\*[^*]+\*\*|\*[^*]+\*)/).filter(Boolean).map((seg) => {
+    const bold = /^\*\*[^*]+\*\*$/.test(seg);
+    const it = !bold && /^\*[^*]+\*$/.test(seg);
+    const t = bold ? seg.slice(2, -2) : it ? seg.slice(1, -1) : seg;
+    const rpr = bold ? "<w:rPr><w:b/></w:rPr>" : it ? "<w:rPr><w:i/></w:rPr>" : "";
+    return `<w:r>${rpr}<w:t xml:space="preserve">${escapeXml(t)}</w:t></w:r>`;
   }).join("");
 }
 
