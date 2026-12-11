@@ -1,3 +1,4 @@
+import type { ErrorLike } from "../src/lib/error-like.js";
 function pickCanonicalChapterTitle(chapterNumber: number, ...candidates: unknown[]): string {
   const n = Number(chapterNumber) || 0;
   for (const candidate of candidates) {
@@ -100,6 +101,7 @@ import { requireUserOrWorker } from '../src/server/request-auth.js';
 import { applyRetryAfter, QuotaExceededError } from '../src/server/rate-limit.js';
 import { guardPaidRequest } from '../src/server/request-guard.js';
 import { enforceQuota } from '../src/server/rate-limit.js';
+import { skillForPhase, composeSkillBlock } from '../src/lib/skills/index.js';
 import { assertFreePlanAllows, countWordsDeep, recordFreePlanUsage } from '../src/server/free-plan.js';
 
 /**
@@ -288,7 +290,7 @@ function extractFirstJsonObject(text: string): string | null {
   return last > first ? t.slice(first, last + 1) : null;
 }
 
-function parseJsonCandidate(candidate: string): any {
+function parseJsonCandidate(candidate: string): unknown {
   const cleaned = cleanModelText(candidate);
   const repaired = escapeControlCharsInsideStrings(cleaned);
 
@@ -299,13 +301,14 @@ function parseJsonCandidate(candidate: string): any {
   }
 }
 
-function safeJsonParse(text: string): any {
+function safeJsonParse(text: string): unknown {
   const t = cleanModelText(text);
   if (!t) throw new Error('Respuesta vacía');
 
   try {
     return parseJsonCandidate(t);
-  } catch (firstError: any) {
+  } catch (firstError_: unknown) {
+    const firstError = firstError_ as ErrorLike;
     const obj = extractFirstJsonObject(t);
     if (!obj) {
       throw new Error(`No se pudo extraer JSON. ${firstError?.message || ''}`.trim());
@@ -313,7 +316,8 @@ function safeJsonParse(text: string): any {
 
     try {
       return parseJsonCandidate(obj);
-    } catch (secondError: any) {
+    } catch (secondError_: unknown) {
+      const secondError = secondError_ as ErrorLike;
       const preview = obj.slice(0, 1200);
       throw new Error(
         `JSON inválido del modelo: ${secondError?.message || secondError}. Preview: ${preview}`
@@ -361,7 +365,7 @@ function parseRetryAfterSeconds(msg: string): number | null {
   return null;
 }
 
-async function readJsonBody(req: any): Promise<any> {
+async function readJsonBody(req: any): Promise<unknown> {
   // Vercel muchas veces entrega req.body como objeto si el Content-Type es JSON
   if (req?.body && typeof req.body === 'object') return req.body;
 
@@ -395,7 +399,7 @@ function getAction(task: any): string {
   ).trim().toUpperCase();
 }
 
-function isLongTextAction(task: any): task is any {
+function isLongTextAction(task: unknown): task is any {
   const action = getAction(task);
 
   return (
@@ -438,7 +442,7 @@ function stripGeneratedChapterHeading(text: string): string {
     .trimStart();
 }
 
-function getBookTitleFromState(state: any): string {
+function getBookTitleFromState(state: Record<string, unknown>): string {
   return ensureText(
     state?.book_title ??
     state?.bookTitle,
@@ -446,7 +450,7 @@ function getBookTitleFromState(state: any): string {
   );
 }
 
-function getBookTopicFromState(state: any): string {
+function getBookTopicFromState(state: Record<string, unknown>): string {
   return ensureText(
     state?.book_topic ??
     state?.bookTopic,
@@ -454,11 +458,11 @@ function getBookTopicFromState(state: any): string {
   );
 }
 
-function getChapterTitleFromState(state: any, chapterNumber: number): string {
+function getChapterTitleFromState(state: Record<string, unknown>, chapterNumber: number): string {
   const outline = ensureArrayValue<any>(state?.outline_12);
 
   const outlineItem = outline.find(
-    (item: any) =>
+    (item: Record<string, unknown>) =>
       Number(item?.chapter_number ?? 0) === chapterNumber
   );
 
@@ -473,7 +477,7 @@ function getChapterTitleFromState(state: any, chapterNumber: number): string {
   const chapters = ensureArrayValue<any>(state?.chapters);
 
   const chapter = chapters.find(
-    (item: any) =>
+    (item: Record<string, unknown>) =>
       Number(item?.chapter_number ?? 0) === chapterNumber
   );
 
@@ -482,7 +486,7 @@ function getChapterTitleFromState(state: any, chapterNumber: number): string {
   return pickCanonicalChapterTitle(chapterNumber, outlineTitle, outlineItem?.title, existingTitle, chapter?.chapter_title);
 }
 
-export function buildProductionPlainPrompt(task: any, state: any): string {
+export function buildProductionPlainPrompt(task: Record<string, unknown>, state: Record<string, unknown>): string {
   const action = getAction(task);
   const title = getBookTitleFromState(state);
   const topic = getBookTopicFromState(state);
@@ -557,12 +561,12 @@ export function buildProductionPlainPrompt(task: any, state: any): string {
   const outline = ensureArrayValue<any>(state?.outline_12);
 
   const outlineItem = outline.find(
-    (item: any) =>
+    (item: Record<string, unknown>) =>
       Number(item?.chapter_number ?? 0) === chapterNumber
   );
 
   const objective = ensureText(outlineItem?.objective, '');
-  const keyPoints = ensureArrayValue<any>(outlineItem?.key_points)
+  const keyPoints = ensureArrayValue<unknown>(outlineItem?.key_points)
     .map(String)
     .filter(Boolean)
     .slice(0, 18);
@@ -603,10 +607,10 @@ export function buildProductionPlainPrompt(task: any, state: any): string {
 }
 
 function buildEngineResponseFromPlainText(
-  task: any,
+  task: Record<string, unknown>,
   state: any,
   rawText: string
-): any {
+): unknown {
   const action = getAction(task);
   const nextState = {
     ...(state || {})
@@ -642,7 +646,7 @@ function buildEngineResponseFromPlainText(
     const chapterText = stripGeneratedChapterHeading(cleanText);
     const chapters = ensureArrayValue<any>(nextState.chapters);
     const index = chapters.findIndex(
-      (chapter: any) =>
+      (chapter: Record<string, unknown>) =>
         Number(chapter?.chapter_number ?? 0) === chapterNumber
     );
 
@@ -663,7 +667,7 @@ function buildEngineResponseFromPlainText(
     }
 
     nextState.chapters = chapters.sort(
-      (a: any, b: any) =>
+      (a: Record<string, unknown>, b: Record<string, unknown>) =>
         (Number(a?.chapter_number ?? 0) || 0) -
         (Number(b?.chapter_number ?? 0) || 0)
     );
@@ -681,7 +685,7 @@ function buildEngineResponseFromPlainText(
   };
 }
 
-function buildSafeDossierFallback(state: any, reason: string): any {
+function buildSafeDossierFallback(state: Record<string, unknown>, reason: string): unknown {
   return {
     ok: false,
     dashboard: {
@@ -705,7 +709,20 @@ function buildSafeDossierFallback(state: any, reason: string): any {
 }
 
 
-export default async function handler(req: any, res: any) {
+/**
+ * En la propuesta (expediente + índice) se anteponen las skills de recepción del prompt y de
+ * esquema de capítulos (src/lib/skills). Las demás acciones usan el prompt base.
+ */
+function systemPromptForAction(action: string): string {
+  if (action !== 'GENERATE_PROPOSAL') return SYSTEM_PROMPT;
+  const blocks = (['PROMPT_INTAKE', 'OUTLINE'] as const)
+    .map((phase) => skillForPhase(phase))
+    .filter((spec): spec is NonNullable<typeof spec> => Boolean(spec))
+    .map((spec) => composeSkillBlock(spec));
+  return [SYSTEM_PROMPT, ...blocks].join('\n\n');
+}
+
+export default async function handler(req: Record<string, unknown>, res: any) {
   // (Opcional) CORS preflight si algún día llamas desde otro dominio
   if (req.method === 'OPTIONS') return res.status(204).end();
 
@@ -742,7 +759,8 @@ export default async function handler(req: any, res: any) {
     let freePlanUserId: string | null = null;
     try {
       await guardPaidRequest(principal, 'composer');
-    } catch (guardError: any) {
+    } catch (guardError_: unknown) {
+      const guardError = guardError_ as ErrorLike;
       if (guardError?.code !== 'ACCESS_NOT_APPROVED' || principal.kind !== 'user') throw guardError;
       await assertFreePlanAllows(principal.userId, getAction(task));
       await enforceQuota(principal, 'composer');
@@ -791,7 +809,7 @@ export default async function handler(req: any, res: any) {
             getAction(task) === 'GENERATE_CHAPTER'
               ? 0.48
               : 0.38,
-        } as any,
+        } as unknown,
       });
 
       const text = cleanPlainModelText(
@@ -843,18 +861,19 @@ export default async function handler(req: any, res: any) {
         },
       ],
       config: {
-        systemInstruction: SYSTEM_PROMPT,
+        systemInstruction: systemPromptForAction(getAction(task)),
         responseMimeType: 'application/json',
         maxOutputTokens: 12000,
         temperature: 0.25,
-      } as any,
+      } as unknown,
     });
 
     let parsed: any;
 
     try {
       parsed = safeJsonParse(response.text || '');
-    } catch (firstParseError: any) {
+    } catch (firstParseError_: unknown) {
+      const firstParseError = firstParseError_ as ErrorLike;
       try {
         const repairPrompt = [
           'Repara el siguiente contenido.',
@@ -890,13 +909,14 @@ export default async function handler(req: any, res: any) {
               responseMimeType: 'application/json',
               maxOutputTokens: 12000,
               temperature: 0,
-            } as any,
+            } as unknown,
           });
 
         parsed = safeJsonParse(
           repairedResponse.text || ''
         );
-      } catch (repairError: any) {
+      } catch (repairError_: unknown) {
+        const repairError = repairError_ as ErrorLike;
         parsed = buildSafeDossierFallback(
           state,
           String(
@@ -910,9 +930,9 @@ export default async function handler(req: any, res: any) {
 
     if (parsed?.ok !== true) return res.status(502).json(parsed);
     const planned = parsed?.project_state_updated?.outline_12;
-    const expectedCount = Number(state?.continuity_pack?.chapter_count) || ensureArrayValue<any>(state?.outline_12).length;
-    const nums = new Set(ensureArrayValue<any>(planned).map((item: any) => Number(item?.chapter_number)));
-    const invalid = !Array.isArray(planned) || !planned.length || (expectedCount > 0 && (planned.length !== expectedCount || Array.from({length: expectedCount}, (_, i) => i + 1).some(n => !nums.has(n)))) || planned.some((item: any) => {
+    const expectedCount = Number(state?.continuity_pack?.chapter_count) || ensureArrayValue<unknown>(state?.outline_12).length;
+    const nums = new Set(ensureArrayValue<unknown>(planned).map((item: Record<string, unknown>) => Number(item?.chapter_number)));
+    const invalid = !Array.isArray(planned) || !planned.length || (expectedCount > 0 && (planned.length !== expectedCount || Array.from({length: expectedCount}, (_, i) => i + 1).some(n => !nums.has(n)))) || planned.some((item: Record<string, unknown>) => {
       const n = Number(item?.chapter_number);
       const title = pickCanonicalChapterTitle(n, item?.chapter_title, item?.title);
       return !n || title === `Capítulo ${n}`;
@@ -920,7 +940,8 @@ export default async function handler(req: any, res: any) {
     if (invalid) return res.status(502).json({error: 'El modelo no entregó el índice completo con títulos editoriales. Se conservó el proyecto; la redacción no se ha iniciado.'});
     if (freePlanUserId) await recordFreePlanUsage(freePlanUserId, countWordsDeep(parsed?.project_state_updated));
     return res.status(200).json(parsed);
-  } catch (e: any) {
+  } catch (e_: unknown) {
+    const e = e_ as ErrorLike;
     if (e instanceof QuotaExceededError) {
       applyRetryAfter(res, e);
       return res.status(429).json({ error: e.message, code: 'USER_QUOTA_EXCEEDED' });

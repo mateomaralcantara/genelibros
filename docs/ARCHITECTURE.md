@@ -62,6 +62,23 @@ RLS en las tablas de usuario; workers autenticados con secreto; funciones de col
 - Pruebas de punta a punta con Supabase real y LLM simulado.
 - Tests heredados desactualizados (ver `npm run evaluate`).
 
+## Skills por fase (`src/lib/skills/`)
+
+Cada una de las 23 fases (del prompt al cierre) tiene una `SkillSpec` con: misión, entradas, procedimiento paso a paso, reglas duras, prohibiciones, rúbrica puntuada (pesos suman 100), autocomprobación, fallos típicos, escalamiento y contrato de traspaso. `composeSkillBlock` la convierte en instrucciones que se anteponen al prompt del agente (≈600 tokens por llamada).
+
+| Archivo | Fases |
+|---|---|
+| `phases-intake.ts` | PROMPT_INTAKE, ACCESS_GATE, PROJECT_SETUP, OUTLINE |
+| `phases-design.ts` | MARKET, CONCEPT_BATTLE, AUTHOR_DNA, BLUEPRINT, RESEARCH, KNOWLEDGE_GRAPH, SIMULATION, CHIEF_APPROVAL |
+| `phases-production.ts` | WRITING, FACT_CHECK, QUALITY_COUNCIL (5 agentes con enfoque propio), MASTER_EDIT |
+| `phases-closing.ts` | REFINERY, PROVENANCE, PUBLISH_GATE, PUBLISHING, EXPORT, LAUNCH, LEARNING |
+
+**Conexión de cada fase:**
+- *Inyectadas en el prompt:* los 18 agentes de OS4 y el escritor (WRITING); PROMPT_INTAKE y OUTLINE en la propuesta del composer (`api/composer.ts`); REFINERY en la refinería (`refinery-execution-runtime.ts`).
+- *Contratos ejecutables* (`tests/unit/phase-contracts.test.mjs`, `outline-skill-contract.test.ts`): ACCESS_GATE (aprobación → cuota, guardia en cada endpoint con modelo), PROJECT_SETUP (usuario autenticado y estado inicial), OUTLINE (numeración y títulos), PROVENANCE y PUBLISH_GATE (el gate precede a la publicación), EXPORT (validación de formato).
+
+**Brechas que las skills tenían y ya están resueltas:** el guard de acceso es *fail-closed* en producción (`ACCESS_GATE_FAIL_OPEN=true` para emergencias); `createProject` devuelve el proyecto idéntico creado en los últimos 30 s; `/api/export` ya no dice que conecte un generador: valida el pedido y el archivo se genera en el navegador (PDF y Word; EPUB solo en el contrato del servidor).
+
 ## Estructura modular (refactor de tamaño de archivos)
 
 | Antes | Ahora |

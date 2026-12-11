@@ -1,5 +1,6 @@
 import { GoogleGenAI } from "@google/genai";
 import { estimateCostUsd } from "../lib/harness/pricing.js";
+import { skillForPhase, skillPromptForAgent, composeSkillBlock } from "../lib/skills/index.js";
 
 export type Os4ServerAgent =
   | "MARKET_STRATEGIST"
@@ -59,7 +60,7 @@ Usa puntuaciones 0.0-10.0.
 Un issue factual grave puede bloquear aunque el promedio sea alto.
 `.trim();
 
-const AGENT_PROMPTS: Record<Os4ServerAgent, string> = {
+const AGENT_BASE_PROMPTS: Record<Os4ServerAgent, string> = {
   MARKET_STRATEGIST: `${COMMON}
 ROL: Director de inteligencia de mercado editorial.
 SALIDA:
@@ -154,6 +155,17 @@ SALIDA:
 };
 
 /**
+ * Prompt final de cada agente = reglas comunes + SKILL profunda de su fase (src/lib/skills)
+ * + rol y esquema de salida. La skill aporta procedimiento, reglas duras, rúbrica y autocomprobación.
+ */
+const AGENT_PROMPTS = Object.fromEntries(
+  (Object.entries(AGENT_BASE_PROMPTS) as Array<[Os4ServerAgent, string]>).map(([agent, base]) => {
+    const skill = skillPromptForAgent(agent);
+    return [agent, skill ? base.replace(COMMON, `${COMMON}\n\n${skill}\n`) : base];
+  }),
+) as Record<Os4ServerAgent, string>;
+
+/**
  * Costo estimado vía Harness (src/lib/harness/pricing.ts).
  * Un modelo sin tarifa registrada NO cuesta 0: usa un precio conservador y queda marcado como estimado.
  * Overrides: OS4_MODEL_PRICING_JSON.
@@ -198,7 +210,7 @@ function extractObject(text: string): string | null {
   return null;
 }
 
-function parseJson(text: string): any {
+function parseJson(text: string): unknown {
   const clean = cleanJson(text);
   try {
     return JSON.parse(clean);
@@ -286,7 +298,7 @@ export async function runOs4ServerAgent<T = any>(args: {
       responseMimeType: "application/json",
       maxOutputTokens: maxTokens(args.agent),
       temperature: temperature(args.agent),
-    } as any,
+    } as unknown,
   });
 
   let output: any;
@@ -309,12 +321,12 @@ export async function runOs4ServerAgent<T = any>(args: {
         responseMimeType: "application/json",
         maxOutputTokens: maxTokens(args.agent),
         temperature: 0,
-      } as any,
+      } as unknown,
     });
     output = parseJson(response.text || "");
   }
 
-  const usage: any = (response as any)?.usageMetadata || {};
+  const usage: Record<string, unknown> = (response as any)?.usageMetadata || {};
   const inputTokens = Number(usage.promptTokenCount ?? usage.inputTokenCount ?? 0) || 0;
   const outputTokens = Number(usage.candidatesTokenCount ?? usage.outputTokenCount ?? 0) || 0;
 
@@ -357,6 +369,7 @@ export async function writeOs4Chapter(args: {
 
   const prompt = [
     "Eres el WRITER de BESTSELLER AUTONOMOUS PUBLISHING OS.",
+    (() => { const w = skillForPhase("WRITING"); return w ? composeSkillBlock(w) : ""; })(),
     "Escribe únicamente el cuerpo del capítulo, sin JSON ni bloques de código.",
     "No repitas el título del capítulo al inicio.",
     "Usa subtítulos internos naturales cuando aporten estructura.",
@@ -392,7 +405,7 @@ export async function writeOs4Chapter(args: {
     config: {
       maxOutputTokens: Math.min(32000, Math.max(12000, Math.floor(targetWords * 3.1))),
       temperature: 0.48,
-    } as any,
+    } as unknown,
   });
 
   const text = String(response.text || "")
@@ -404,7 +417,7 @@ export async function writeOs4Chapter(args: {
     throw new Error(`OS4 durable writer: capítulo ${args.chapterNumber} demasiado corto.`);
   }
 
-  const usage: any = (response as any)?.usageMetadata || {};
+  const usage: Record<string, unknown> = (response as any)?.usageMetadata || {};
   const inputTokens = Number(usage.promptTokenCount ?? usage.inputTokenCount ?? 0) || 0;
   const outputTokens = Number(usage.candidatesTokenCount ?? usage.outputTokenCount ?? 0) || 0;
 

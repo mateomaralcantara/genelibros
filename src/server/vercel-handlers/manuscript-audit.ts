@@ -1,3 +1,4 @@
+import type { ErrorLike } from "../../lib/error-like.js";
 import { createClient } from "@supabase/supabase-js";
 import { auditManuscript } from "../../server/refinery-runtime.js";
 import type {
@@ -171,7 +172,7 @@ async function persistAudit(
   return String(data.id);
 }
 
-export default async function handler(req: any, res: any) {
+export default async function handler(req: Record<string, unknown>, res: any) {
   try {
     if (String(req.method || "GET").toUpperCase() !== "POST") {
       res.setHeader("Allow", "POST");
@@ -182,7 +183,8 @@ export default async function handler(req: any, res: any) {
 
     try {
       await guardPaidRequest({ kind: "user", userId: String(user.id) }, "audit");
-    } catch (guardError: any) {
+    } catch (guardError_: unknown) {
+      const guardError = guardError_ as ErrorLike;
       if (respondGuardError(res, guardError)) return;
       throw guardError;
     }
@@ -252,7 +254,8 @@ export default async function handler(req: any, res: any) {
       persistence_warning: persistenceWarning,
       result,
     });
-  } catch (error: any) {
+  } catch (error_: unknown) {
+    const error = error_ as ErrorLike;
     const status = Number(error?.statusCode || 500);
     return res.status(status).json({
       error: String(error?.message || "Book Refinery audit failed."),

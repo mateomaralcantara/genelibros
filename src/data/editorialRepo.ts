@@ -182,7 +182,7 @@ export async function getMyStaffRoles(): Promise<StaffRole[]> {
   const user_id = await currentUserId();
   const { data, error } = await supabase.from("app_roles").select("role").eq("user_id", user_id);
   if (error) return [];
-  return (data ?? []).map((r: any) => r.role as StaffRole);
+  return (data ?? []).map((r: Record<string, unknown>) => r.role as StaffRole);
 }
 
 export type StaffMember = { user_id: string; role: StaffRole; email: string | null; name: string | null };
@@ -190,10 +190,10 @@ export type StaffMember = { user_id: string; role: StaffRole; email: string | nu
 export async function listStaff(): Promise<StaffMember[]> {
   const { data: roles, error } = await supabase.from("app_roles").select("user_id, role");
   if (error) fail("No se pudo cargar el equipo", error);
-  const ids = Array.from(new Set((roles ?? []).map((r: any) => r.user_id)));
+  const ids = Array.from(new Set((roles ?? []).map((r: Record<string, unknown>) => r.user_id)));
   const { data: profiles } = ids.length
     ? await supabase.from("profiles").select("user_id, email, full_name").in("user_id", ids)
-    : { data: [] as any[] };
+    : { data: [] as unknown[] };
   const byId = new Map((profiles ?? []).map((p: any) => [p.user_id, p]));
   return (roles ?? []).map((r: any) => ({
     user_id: r.user_id,

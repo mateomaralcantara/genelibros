@@ -368,7 +368,7 @@ export default async function handler(req: any, res: any) {
       fileName: buildFileName(title, format),
       bytes_estimated: Buffer.byteLength(content || title, "utf8"),
       message:
-        "Contrato de exportación listo. Conecta aquí el generador binario real PDF/DOCX/EPUB.",
+        "Pedido de exportación válido. El archivo PDF/Word se genera en el navegador a partir del manuscrito aprobado.",
     });
   } catch (error: any) {
     return res.status(500).json({

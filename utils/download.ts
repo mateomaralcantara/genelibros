@@ -40,8 +40,8 @@ export const markdownToText = (markdown: string): string =>
  * Tolera libros incompletos (antes fallaba si faltaba la propuesta).
  */
 export function buildExportBook(project: Project): ExportBook {
-  const st: any = (project as any)?.state ?? {};
-  const title = str(st.book_title).trim() || str((project as any)?.title).trim() || 'Libro';
+  const st: any = (project as { state?: unknown })?.state ?? {};
+  const title = str(st.book_title).trim() || str((project as { title?: unknown })?.title).trim() || 'Libro';
   const sections: ExportSection[] = [];
 
   const proposal = str(st.proposal?.text).trim();
@@ -51,8 +51,8 @@ export function buildExportBook(project: Project): ExportBook {
   if (intro) sections.push({ heading: 'Introducción', markdown: intro });
 
   const chapters = (Array.isArray(st.chapters) ? st.chapters : [])
-    .filter((c: any) => str(c?.text).trim())
-    .sort((a: any, b: any) => (Number(a?.chapter_number) || 0) - (Number(b?.chapter_number) || 0));
+    .filter((c: Record<string, unknown>) => str(c?.text).trim())
+    .sort((a: Record<string, unknown>, b: Record<string, unknown>) => (Number(a?.chapter_number) || 0) - (Number(b?.chapter_number) || 0));
 
   for (const ch of chapters) {
     const n = Number(ch?.chapter_number) || 0;
@@ -62,7 +62,7 @@ export function buildExportBook(project: Project): ExportBook {
   }
 
   if (!sections.length) {
-    const master = str((project as any)?.master_document?.text).trim();
+    const master = str((project as { master_document?: { text?: unknown } })?.master_document?.text).trim();
     if (master) sections.push({ heading: '', markdown: master });
   }
 

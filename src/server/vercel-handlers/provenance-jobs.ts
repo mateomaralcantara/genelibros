@@ -1,3 +1,4 @@
+import type { ErrorLike } from "../../lib/error-like.js";
 import { createClient } from "@supabase/supabase-js";
 import { runProvenanceAudit } from "../provenance-bibliography-runtime.js";
 
@@ -120,7 +121,8 @@ export default async function handler(req: any, res: any) {
     }
 
     return res.status(400).json({ ok: false, error: "Acción PBI no soportada." });
-  } catch (error: any) {
+  } catch (error_: unknown) {
+    const error = error_ as ErrorLike;
     const status = Number(error?.status || 500);
     return res.status(status).json({
       ok: false,

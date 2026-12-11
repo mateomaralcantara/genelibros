@@ -1,3 +1,4 @@
+import type { ErrorLike } from "../src/lib/error-like.js";
 import React, { useEffect, useMemo, useState } from "react";
 import type { Project } from "../types";
 import {
@@ -44,7 +45,8 @@ const LegacyManuscriptBootstrap12B3: React.FC<Props> = ({ project }) => {
       const body=await getLegacyBootstrap(project.id);
       setPlan((body?.current || body?.stored_plan || null) as LegacyBootstrapPlan | null);
       setAuthorization(body?.authorization || null);
-    } catch(e:any) {
+    } catch(e_: unknown) {
+      const e = e_ as ErrorLike;
       setError(String(e?.message || e));
     } finally {
       setBusy(null);
@@ -59,7 +61,8 @@ const LegacyManuscriptBootstrap12B3: React.FC<Props> = ({ project }) => {
       const body=await createLegacyBootstrapPlan(project.id);
       setPlan(body?.plan || null);
       setNotice("Plan actualizado sin LLM ni llamadas a proveedores.");
-    } catch(e:any) {
+    } catch(e_: unknown) {
+      const e = e_ as ErrorLike;
       setError(String(e?.message || e));
     } finally {
       setBusy(null);
@@ -73,15 +76,15 @@ const LegacyManuscriptBootstrap12B3: React.FC<Props> = ({ project }) => {
 
   const stopped=useMemo(
     ()=>rows
-      .filter((r:any)=>r.research_status==="BUDGET_STOPPED")
-      .sort((a:any,b:any)=>Number(a.chapter_number)-Number(b.chapter_number)),
+      .filter((r:Record<string, unknown>)=>r.research_status==="BUDGET_STOPPED")
+      .sort((a:Record<string, unknown>,b:Record<string, unknown>)=>Number(a.chapter_number)-Number(b.chapter_number)),
     [rows],
   );
 
   const pending=useMemo(
     ()=>rows
-      .filter((r:any)=>r.research_status==="NEEDS_RESEARCH")
-      .sort((a:any,b:any)=>Number(a.chapter_number)-Number(b.chapter_number)),
+      .filter((r:Record<string, unknown>)=>r.research_status==="NEEDS_RESEARCH")
+      .sort((a:Record<string, unknown>,b:Record<string, unknown>)=>Number(a.chapter_number)-Number(b.chapter_number)),
     [rows],
   );
 
@@ -92,7 +95,7 @@ const LegacyManuscriptBootstrap12B3: React.FC<Props> = ({ project }) => {
 
   const selectedChapters=pending
     .slice(0,selectedCount)
-    .map((r:any)=>r.chapter_number);
+    .map((r:Record<string, unknown>)=>r.chapter_number);
 
   const sourceCeiling=selectedCount*maxSources;
   const callCeiling=selectedCount*maxCalls;
@@ -151,7 +154,8 @@ const LegacyManuscriptBootstrap12B3: React.FC<Props> = ({ project }) => {
       setNotice(
         `Capitulo ${resumeCandidate.chapter_number} reencolado desde ${resumeCandidate.research_stopped_before || "checkpoint"} con techo total de ${maxCalls} calls.`
       );
-    } catch(e:any) {
+    } catch(e_: unknown) {
+      const e = e_ as ErrorLike;
       setError(String(e?.message || e));
     } finally {
       setBusy(null);
@@ -200,7 +204,8 @@ const LegacyManuscriptBootstrap12B3: React.FC<Props> = ({ project }) => {
       setPlan(body?.plan || plan);
       setAuthorization(body?.authorization || null);
       setNotice(`${Number(body?.authorization?.queued || 0)} Research job(s) encolados.`);
-    } catch(e:any) {
+    } catch(e_: unknown) {
+      const e = e_ as ErrorLike;
       setError(String(e?.message || e));
     } finally {
       setBusy(null);
@@ -251,14 +256,14 @@ const LegacyManuscriptBootstrap12B3: React.FC<Props> = ({ project }) => {
             <Metric label="PALABRAS" value={plan.total_words.toLocaleString()} />
             <Metric label="RESEARCH OK" value={plan.research_ready} />
             <Metric label="ACTIVOS" value={plan.research_active} />
-            <Metric label="BUDGET STOP" value={Number((plan as any).research_budget_stopped || 0)} />
+            <Metric label="BUDGET STOP" value={Number((plan as Record<string, unknown>).research_budget_stopped || 0)} />
             <Metric label="PENDIENTES" value={plan.research_pending} />
             <Metric
               label="ESTADO"
               value={
                 plan.research_pending===0 &&
                 plan.research_active===0 &&
-                Number((plan as any).research_budget_stopped || 0)===0
+                Number((plan as Record<string, unknown>).research_budget_stopped || 0)===0
                   ? "READY"
                   : "RESEARCH REQUIRED"
               }

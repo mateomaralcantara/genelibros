@@ -1,3 +1,4 @@
+import type { ErrorLike } from "../src/lib/error-like.js";
 import { createClient } from "@supabase/supabase-js";
 import {
   runOs4ServerAgent,
@@ -204,7 +205,8 @@ async function processBookJob(
           : [],
         5
       );
-    } catch (error: any) {
+    } catch (error_: unknown) {
+      const error = error_ as ErrorLike;
       part = {
         sources: [],
         facts: [],
@@ -897,7 +899,8 @@ export default async function handler(req: any, res: any) {
       checkpoint: checkpointOf(claimed),
       latency_ms: Date.now() - started,
     });
-  } catch (error: any) {
+  } catch (error_: unknown) {
+    const error = error_ as ErrorLike;
     const statusCode = Number(error?.statusCode || 500) || 500;
     return res.status(statusCode).json({
       ok: false,

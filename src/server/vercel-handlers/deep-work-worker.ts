@@ -1,3 +1,4 @@
+import type { ErrorLike } from "../../lib/error-like.js";
 import crypto from "node:crypto";
 import { createClient } from "@supabase/supabase-js";
 import type { DeepWorkDepth, DeepWorkResult, DeepWorkStep } from "../../lib/deep-work/types.js";
@@ -26,7 +27,7 @@ function serviceClient() {
   if (!url || !key) throw new Error("11C worker: faltan credenciales server-side de Supabase.");
   return createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } });
 }
-function requestSecret(req: any) {
+function requestSecret(req: Record<string, unknown>) {
   return clean(req.headers?.["x-deep-worker-secret"] || req.headers?.["x-refinery-worker-secret"] || req.headers?.["x-os4-worker-secret"]);
 }
 function expectedSecret() {
@@ -68,7 +69,7 @@ async function finish(s: ReturnType<typeof serviceClient>, job: AnyRow, worker: 
   if (!data) throw new Error("11C worker: no pudo completar job.");
 }
 async function fail(s: ReturnType<typeof serviceClient>, job: AnyRow, worker: string, error: unknown) {
-  const message = String((error as any)?.message || error).slice(0, 6000);
+  const message = String((error as Record<string, unknown>)?.message || error).slice(0, 6000);
   const { data, error: rpcError } = await s.rpc("deep_fail_work_job", { p_job_id: job.id, p_worker_id: worker, p_error: message });
   if (rpcError) throw rpcError;
   return data;
@@ -741,7 +742,7 @@ async function processJob(s: ReturnType<typeof serviceClient>, job: AnyRow, work
   throw new Error(`11C worker: checkpoint desconocido ${step}`);
 }
 
-export default async function handler(req: any, res: any) {
+export default async function handler(req: Record<string, unknown>, res: any) {
   if (req.method === "OPTIONS") return res.status(204).end();
   if (String(req.method || "").toUpperCase() !== "POST") return res.status(405).json({ ok: false, error: "Method not allowed" });
   try {
@@ -758,9 +759,10 @@ export default async function handler(req: any, res: any) {
       return res.status(200).json({ ok: true, idle: false, job_id: job.id, status: "QUEUED", ...info });
     } catch (error) {
       const failed = await fail(s, job, worker, error);
-      return res.status(500).json({ ok: false, job_id: job.id, status: failed?.status || "RETRYING", error: String((error as any)?.message || error) });
+      return res.status(500).json({ ok: false, job_id: job.id, status: failed?.status || "RETRYING", error: String((error as Record<string, unknown>)?.message || error) });
     }
-  } catch (error: any) {
+  } catch (error_: unknown) {
+    const error = error_ as ErrorLike;
     return res.status(500).json({ ok: false, error: String(error?.message || error) });
   }
 }

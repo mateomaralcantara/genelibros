@@ -149,7 +149,7 @@ export async function runDossierStep(ctx: StepCtx): Promise<StepResult> {
             queries:
               (checkpoint.gapQueries||[])
                 .map(
-                  (q:any)=>
+                  (q:Record<string, unknown>)=>
                     String(q?.query||"")
                 )
                 .filter(Boolean),
@@ -389,7 +389,7 @@ export async function runDossierStep(ctx: StepCtx): Promise<StepResult> {
          */
 
         const normalizeFollowupQuery=
-          (value:any)=>
+          (value:unknown)=>
             String(value||"")
               .trim()
               .replace(/\s+/g," ")
@@ -399,7 +399,7 @@ export async function runDossierStep(ctx: StepCtx): Promise<StepResult> {
           new Set<string>();
 
         const rememberFollowupQuery=
-          (value:any)=>{
+          (value:unknown)=>{
             const normalized=
               normalizeFollowupQuery(value);
 
@@ -478,7 +478,7 @@ export async function runDossierStep(ctx: StepCtx): Promise<StepResult> {
         const unresolved=
           (review.resolutions||[])
             .filter(
-              (resolution:any)=>
+              (resolution:Record<string, unknown>)=>
                 resolution.status!=="RESOLVED" &&
                 (
                   resolution.severity==="CRITICAL" ||
@@ -487,7 +487,7 @@ export async function runDossierStep(ctx: StepCtx): Promise<StepResult> {
             )
             .sort(
               (a:any,b:any)=>{
-                const rank:any={
+                const rank:unknown={
                   CRITICAL:2,
                   HIGH:1
                 };
@@ -519,7 +519,7 @@ export async function runDossierStep(ctx: StepCtx): Promise<StepResult> {
         const followupQuestions=
           unresolved.map(
             (
-              resolution:any,
+              resolution:Record<string, unknown>,
               index:number
             )=>{
 
@@ -533,7 +533,7 @@ export async function runDossierStep(ctx: StepCtx): Promise<StepResult> {
                 id
               );
 
-              const gap:any=
+              const gap:Record<string, unknown>=
                 dossierGaps.get(
                   String(
                     resolution.gapId||""
@@ -564,7 +564,7 @@ export async function runDossierStep(ctx: StepCtx): Promise<StepResult> {
           );
 
 
-        const followupQueries:any[]=[];
+        const followupQueries:unknown[]=[];
 
 
         followupLoop:
@@ -604,7 +604,7 @@ export async function runDossierStep(ctx: StepCtx): Promise<StepResult> {
               normalized
             );
 
-            const gap:any=
+            const gap:Record<string, unknown>=
               dossierGaps.get(
                 String(
                   resolution.gapId||""
@@ -1005,7 +1005,7 @@ export async function runDossierStep(ctx: StepCtx): Promise<StepResult> {
         new Set<string>();
 
       const normalizeQuery=
-        (value:any)=>
+        (value:unknown)=>
           String(value||"")
             .trim()
             .replace(/\s+/g," ")
@@ -1053,7 +1053,7 @@ export async function runDossierStep(ctx: StepCtx): Promise<StepResult> {
         }
       }
 
-      const selectedQueries:any[]=[];
+      const selectedQueries:unknown[]=[];
 
       outer:
       for(
@@ -1143,7 +1143,7 @@ export async function runDossierStep(ctx: StepCtx): Promise<StepResult> {
 
       const gapQueries=
         selectedQueries.map(
-          (query:any,index:number)=>({
+          (query:Record<string, unknown>,index:number)=>({
             id:
               "GAP"+
               nextPass+

@@ -1,3 +1,4 @@
+import type { ErrorLike } from "../src/lib/error-like.js";
 // Pagos de LibroSeller.
 //   GET  /api/payments?action=config            → métodos disponibles (PayPal: client id público)
 //   POST /api/payments?action=paypal-create     → crea el pedido y la orden de PayPal (usuario)
@@ -33,10 +34,10 @@ const PURPOSE_BY_KIND: Record<string, string> = { BOOK: "BOOK", CREDIT_PACK: "CR
 
 async function paypalEnabled(db: ReturnType<typeof admin>): Promise<boolean> {
   const { data } = await db.from("pricing_settings").select("value").eq("key", "payment_methods").maybeSingle();
-  return Boolean((data?.value as any)?.paypal_enabled) && Boolean(paypalConfig());
+  return Boolean((data?.value as Record<string, unknown>)?.paypal_enabled) && Boolean(paypalConfig());
 }
 
-async function userId(req: any): Promise<string> {
+async function userId(req: unknown): Promise<string> {
   const p = await requireUserOrWorker(req);
   if (p.kind !== "user") throw Object.assign(new Error("Solo usuarios"), { statusCode: 403 });
   return p.userId;
@@ -44,7 +45,7 @@ async function userId(req: any): Promise<string> {
 
 async function handleConfig(res: any) {
   const cfg = paypalConfig();
-  let methods: any = {};
+  let methods: Record<string, unknown> = {};
   try {
     const { data } = await admin().from("pricing_settings").select("value").eq("key", "payment_methods").maybeSingle();
     methods = data?.value ?? {};
@@ -57,7 +58,7 @@ async function handleConfig(res: any) {
   });
 }
 
-async function handleCreate(req: any, res: any) {
+async function handleCreate(req: unknown, res: any) {
   const uid = await userId(req);
   const db = admin();
   const cfg = paypalConfig();
@@ -110,7 +111,7 @@ async function settle(db: ReturnType<typeof admin>, paymentOrderId: string, capt
   return String(data || "PAID");
 }
 
-async function handleCapture(req: any, res: any) {
+async function handleCapture(req: unknown, res: any) {
   const uid = await userId(req);
   const db = admin();
   const cfg = paypalConfig();
@@ -162,7 +163,8 @@ export default async function handler(req: any, res: any) {
     if (action === "paypal-capture") return await handleCapture(req, res);
     if (action === "paypal-webhook") return await handleWebhook(req, res);
     return res.status(404).json({ error: "Acción desconocida" });
-  } catch (error: any) {
+  } catch (error_: unknown) {
+    const error = error_ as ErrorLike;
     const status = Number(error?.statusCode) || (error instanceof PaypalError ? 502 : 500);
     console.error("[payments]", action, error?.message, error instanceof PaypalError ? error.details : "");
     return res.status(status).json({ error: error?.message || "Error en el pago" });

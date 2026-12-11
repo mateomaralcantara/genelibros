@@ -53,7 +53,7 @@ export function paypalErrorMessage(body: any, status: number): string {
 }
 
 export function paypalIssue(error: unknown): string | null {
-  return error instanceof PaypalError ? (error.details as any)?.details?.[0]?.issue ?? null : null;
+  return error instanceof PaypalError ? (error.details as Record<string, unknown>)?.details?.[0]?.issue ?? null : null;
 }
 
 async function call(cfg: PaypalConfig, path: string, init: RequestInit, f: FetchLike): Promise<any> {
@@ -63,7 +63,7 @@ async function call(cfg: PaypalConfig, path: string, init: RequestInit, f: Fetch
     headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}`, ...(init.headers || {}) },
   });
   const text = await res.text();
-  let body: any = null;
+  let body: unknown = null;
   try {
     body = text ? JSON.parse(text) : null;
   } catch {
@@ -127,7 +127,7 @@ export type CaptureResult = {
   amount: number | null;
   currency: string | null;
   customId: string | null;
-  raw: any;
+  raw: unknown;
 };
 
 /** Extrae la captura de una orden de PayPal (respuesta de capture o de GET). */

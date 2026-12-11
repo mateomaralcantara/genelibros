@@ -11,7 +11,7 @@ export async function runGapRankStep(ctx: StepCtx): Promise<StepResult> {
       const knownUrls=
         new Set(
           existing
-            .map((s:any)=>
+            .map((s:Record<string, unknown>)=>
               String(s?.url||"").trim()
             )
             .filter(Boolean)
@@ -20,7 +20,7 @@ export async function runGapRankStep(ctx: StepCtx): Promise<StepResult> {
       const candidates=
         (checkpoint.gapSources||[])
           .filter(
-            (s:any)=>
+            (s:Record<string, unknown>)=>
               !knownUrls.has(
                 String(s?.url||"").trim()
               )
@@ -60,7 +60,7 @@ export async function runGapRankStep(ctx: StepCtx): Promise<StepResult> {
             queries:
               (checkpoint.gapQueries||[])
                 .map(
-                  (q:any)=>
+                  (q:Record<string, unknown>)=>
                     String(q?.query||"")
                 )
                 .filter(Boolean),

@@ -144,7 +144,7 @@ function parseJson(text: string): AnyRow {
       return JSON.parse(sanitized);
     } catch (error) {
       throw new Error(
-        `Deep Work: respuesta JSON inválida tras saneo local. ${String((error as any)?.message || error)}. Preview: ${sanitized.slice(0, 350)}`,
+        `Deep Work: respuesta JSON inválida tras saneo local. ${String((error as Record<string, unknown>)?.message || error)}. Preview: ${sanitized.slice(0, 350)}`,
       );
     }
   }
@@ -200,8 +200,8 @@ async function generateJson(input: {
       config: longformConfig,
     });
 
-    const text = clean((response as any)?.text);
-    const finishReason = clean((response as any)?.candidates?.[0]?.finishReason).toUpperCase();
+    const text = clean((response as { text?: unknown })?.text);
+    const finishReason = clean((response as { candidates?: unknown })?.candidates?.[0]?.finishReason).toUpperCase();
     if (!text) throw new Error("Deep Work: longform vacío con " + model + ".");
     if (finishReason.includes("MAX_TOKENS")) {
       throw new Error("Deep Work: LONGFORM_TRUNCATED por MAX_TOKENS con " + model + "; no se reintenta automáticamente.");
@@ -250,7 +250,7 @@ async function generateJson(input: {
         responseMimeType: "application/json",
         maxOutputTokens,
         temperature: input.temperature ?? 0.55,
-      } as any,
+      } as unknown,
     });
 
     const callUsage = usageOf(response as unknown);
@@ -266,7 +266,7 @@ async function generateJson(input: {
         accumulatedUsage.calls + callUsage.calls,
     };
 
-    const text = clean((response as any)?.text);
+    const text = clean((response as { text?: unknown })?.text);
 
     if (!text) {
       throw new Error(
@@ -275,7 +275,7 @@ async function generateJson(input: {
     }
 
     const finishReason = clean(
-      (response as any)?.candidates?.[0]?.finishReason,
+      (response as { candidates?: unknown })?.candidates?.[0]?.finishReason,
     ).toUpperCase();
 
     try {
@@ -288,7 +288,7 @@ async function generateJson(input: {
       lastError = error;
 
       const message = String(
-        (error as any)?.message || error,
+        (error as Record<string, unknown>)?.message || error,
       );
 
       const looksTruncated =
@@ -788,14 +788,14 @@ export async function repairStep(input: {
     });
     calls += 1;
     modelsUsed.push(args.model);
-    const u: AnyRow = (response as any)?.usageMetadata || (response as any)?.usage || {};
+    const u: AnyRow = (response as { usageMetadata?: unknown })?.usageMetadata || (response as { usage?: unknown })?.usage || {};
     const inputTokens = Number(u.promptTokenCount || u.inputTokens || 0) || 0;
     const outputTokens = Number(u.candidatesTokenCount || u.outputTokens || 0) || 0;
     const callTotalTokens = Number(u.totalTokenCount || u.totalTokens || inputTokens + outputTokens) || 0;
     totalInputTokens += inputTokens;
     totalOutputTokens += outputTokens;
     totalTokens += callTotalTokens;
-    const text = sanitizeOutput(clean((response as any)?.text));
+    const text = sanitizeOutput(clean((response as { text?: unknown })?.text));
     if (!text) throw new Error("Deep Work V5.8: el ranker devolvió salida vacía.");
     return text;
   };

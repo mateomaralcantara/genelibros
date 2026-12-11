@@ -15,7 +15,7 @@ export async function persistProjectMeta(proj: Project): Promise<void> {
     topic: st.book_topic ?? null,
     audience: st.audience ?? null,
     tone_style: st.tone_style ?? null,
-    dossier: (proj as any).dashboard ?? (st.dossier ?? {}) ?? {},
+    dossier: (proj as { dashboard?: unknown }).dashboard ?? (st.dossier ?? {}) ?? {},
     outline_12: st.outline_12 ?? [],
     continuity_pack: st.continuity_pack ?? {},
   });
@@ -56,7 +56,7 @@ export async function upsertOneSectionFromState(proj: Project, kind: SectionKind
   const n = Number(chapterNum ?? 0) || 0;
   if (!n) return;
 
-  const ch = ensureArray<any>(st?.chapters, []).find((c: any) => Number(c?.chapter_number ?? 0) === n);
+  const ch = ensureArray<any>(st?.chapters, []).find((c: Record<string, unknown>) => Number(c?.chapter_number ?? 0) === n);
   const title = ensureString(ch?.title, `Capítulo ${n}`);
   const text = ensureString(ch?.text, "");
 
@@ -91,12 +91,12 @@ export async function applyLegacyRepair(projectId: string, full: Project): Promi
   await updateProject(projectId, {
     title: legacyRepair.title,
     topic: legacyRepair.topic,
-    dossier: (full as any).dashboard ?? {},
+    dossier: (full as { dashboard?: unknown }).dashboard ?? {},
     outline_12: legacyRepair.outline_12,
     continuity_pack: legacyRepair.continuity_pack,
   });
 
-  const repairedChapters = ensureArray<any>((full as any).state?.chapters, []);
+  const repairedChapters = ensureArray<any>((full as { state?: { chapters?: unknown } }).state?.chapters, []);
   for (const chapter of repairedChapters) {
     const n = Number(chapter?.chapter_number ?? 0) || 0;
     if (!n) continue;
@@ -112,11 +112,11 @@ export async function applyLegacyRepair(projectId: string, full: Project): Promi
 
   const repairedMaster = await buildMasterServer(projectId);
   await insertMasterSnapshot(projectId, legacyRepair.title, repairedMaster);
-  (full as any).master_document = {
+  (full as { master_document?: unknown }).master_document = {
     title: legacyRepair.title,
     text: repairedMaster,
     chunks: repairedMaster ? [{ index: 1, total: 1, text: repairedMaster }] : [],
   };
-  delete (full as any).__legacyRepair;
+  delete (full as { __legacyRepair?: unknown }).__legacyRepair;
   return true;
 }

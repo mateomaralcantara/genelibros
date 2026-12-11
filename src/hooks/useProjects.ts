@@ -45,7 +45,7 @@ export function useProjects({ hasAccess, setError, onLegacyRepaired }: UseProjec
 
   const anyGenerating = useMemo(() => {
     for (const p of projects) {
-      const gp: GenerationProgress = ((p as any).generation_progress as any) || {};
+      const gp: GenerationProgress = ((p as { generation_progress?: unknown }).generation_progress as any) || {};
       if (Object.values(gp).some((v) => v === "generating")) return true;
     }
     return false;
@@ -75,7 +75,7 @@ export function useProjects({ hasAccess, setError, onLegacyRepaired }: UseProjec
     (projectId: string, sectionId: string, status: GenerationStatus) => {
       updateProjectById(projectId, (p) => ({
         ...p,
-        generation_progress: { ...(((p as any).generation_progress as AnyRecord) || {}), [sectionId]: status } as any,
+        generation_progress: { ...(((p as { generation_progress?: unknown }).generation_progress as AnyRecord) || {}), [sectionId]: status } as any,
       }));
     },
     [updateProjectById]
@@ -115,9 +115,9 @@ export function useProjects({ hasAccess, setError, onLegacyRepaired }: UseProjec
             id: row.id,
             title: row.title,
             state: normalizeProjectState({ project_id: row.id, book_title: row.title, book_topic: row.topic ?? "", outline_12: [] }),
-            master_document: { title: row.title, text: "", chunks: [] } as any,
+            master_document: { title: row.title, text: "", chunks: [] } as unknown,
             dashboard: null,
-            generation_progress: {} as any,
+            generation_progress: {} as unknown,
           } as any);
         }
       }
@@ -153,8 +153,8 @@ export function useProjects({ hasAccess, setError, onLegacyRepaired }: UseProjec
     if (!activeProjectId) return;
 
     const p = projects.find((x) => x.id === activeProjectId);
-    const st: any = (p as any)?.state ?? {};
-    const maybeEmpty = !p || (!ensureArray(st?.chapters, []).length && !ensureString((p as any)?.master_document?.text, "").trim());
+    const st: Record<string, unknown> = (p as any)?.state ?? {};
+    const maybeEmpty = !p || (!ensureArray(st?.chapters, []).length && !ensureString((p as { master_document?: { text?: unknown } })?.master_document?.text, "").trim());
     if (maybeEmpty) hydrateProject(activeProjectId).catch((e) => setError(normalizeError(e)));
   }, [activeProjectId, hydrateProject, hasAccess, projects]);
 

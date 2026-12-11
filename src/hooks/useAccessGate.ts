@@ -122,9 +122,9 @@ export function useAccessGate({ setError, onSignedOut }: UseAccessGateOptions) {
       } else {
         const profilePatch: Record<string, string | null> = {};
 
-        if (em && em !== (pData as any).email) profilePatch.email = em;
-        if (fullName.trim() && fullName.trim() !== ((pData as any).full_name ?? "")) profilePatch.full_name = fullName.trim();
-        if (phone.trim() && phone.trim() !== ((pData as any).phone ?? "")) profilePatch.phone = phone.trim();
+        if (em && em !== (pData as Record<string, unknown>).email) profilePatch.email = em;
+        if (fullName.trim() && fullName.trim() !== ((pData as Record<string, unknown>).full_name ?? "")) profilePatch.full_name = fullName.trim();
+        if (phone.trim() && phone.trim() !== ((pData as Record<string, unknown>).phone ?? "")) profilePatch.phone = phone.trim();
 
         if (Object.keys(profilePatch).length > 0) {
           const { error: updateProfileErr } = await supabase
@@ -145,10 +145,10 @@ export function useAccessGate({ setError, onSignedOut }: UseAccessGateOptions) {
         }
       }
 
-      const hasAccess = Boolean((pData as any)?.has_access);
+      const hasAccess = Boolean((pData as Record<string, unknown>)?.has_access);
 
       setProfile({
-        email: ensureString((pData as any)?.email, em),
+        email: ensureString((pData as Record<string, unknown>)?.email, em),
         has_access: hasAccess,
         full_name: (pData as any)?.full_name ?? null,
         phone: (pData as any)?.phone ?? null,
@@ -167,8 +167,8 @@ export function useAccessGate({ setError, onSignedOut }: UseAccessGateOptions) {
         const { error: insertRequestErr } = await supabase.from("access_requests").insert({
           user_id: uid,
           email: em,
-          full_name: fullName.trim() || ((pData as any)?.full_name ?? null),
-          phone: phone.trim() || ((pData as any)?.phone ?? null),
+          full_name: fullName.trim() || ((pData as Record<string, unknown>)?.full_name ?? null),
+          phone: phone.trim() || ((pData as Record<string, unknown>)?.phone ?? null),
           status: "PENDING",
         });
 

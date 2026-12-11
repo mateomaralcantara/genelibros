@@ -1,8 +1,9 @@
+import type { ErrorLike } from "../../lib/error-like.js";
 type VercelRequest = {
   method?: string;
   headers: Record<string, string | string[] | undefined>;
   query: Record<string, string | string[] | undefined>;
-  body?: any;
+  body?: Record<string, unknown>;
 };
 type VercelResponse = { status(code: number): VercelResponse; json(body: unknown): unknown };
 
@@ -47,13 +48,14 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     let chapters: number[] = Array.isArray(req.body?.chapters) ? req.body.chapters.map(Number).filter((n: number) => Number.isInteger(n) && n > 0) : [];
     if (!chapters.length) {
       const { data: sections } = await admin.from("sections").select("chapter_number").eq("project_id", projectId).eq("type", "CHAPTER");
-      chapters = [...new Set((sections || []).map((s: any) => Number(s.chapter_number)).filter((n: number) => Number.isInteger(n) && n > 0))].sort((a, b) => a - b);
+      chapters = [...new Set((sections || []).map((s: Record<string, unknown>) => Number(s.chapter_number)).filter((n: number) => Number.isInteger(n) && n > 0))].sort((a, b) => a - b);
     }
     if (!chapters.length) return json(res, 422, { error: "El proyecto no tiene capítulos." });
 
     const mission = planMission({ goal, projectId, chapters });
     return json(res, 200, { ok: true, mission, llmCalls: 0 });
-  } catch (error: any) {
+  } catch (error_: unknown) {
+    const error = error_ as ErrorLike;
     return json(res, 500, { ok: false, error: error?.message || "Harness mission error." });
   }
 }

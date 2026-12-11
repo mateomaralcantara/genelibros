@@ -1,3 +1,4 @@
+import type { ErrorLike } from "../../lib/error-like.js";
 import { createClient } from "@supabase/supabase-js";
 
 const SUPABASE_URL = process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL || "";
@@ -31,7 +32,7 @@ export default async function handler(req: any, res: any) {
     const owned = Boolean(project && String(project.user_id) === String(user.id));
 
     let researchJobs:unknown[] = [];
-    let pbiAudits:any[] = [];
+    let pbiAudits:Record<string, unknown>[] = [];
     if (owned) {
       const [researchResult,pbiResult] = await Promise.all([
         admin.from("research_jobs").select("id,status").eq("user_id",user.id).eq("project_id",projectId).limit(1000),
@@ -43,7 +44,7 @@ export default async function handler(req: any, res: any) {
       pbiAudits = pbiResult.data || [];
     }
 
-    const statuses = researchJobs.map((row:any)=>String(row?.status || "").toUpperCase());
+    const statuses = researchJobs.map((row:Record<string, unknown>)=>String(row?.status || "").toUpperCase());
     const completed = statuses.filter((status)=>status === "COMPLETED").length;
     const active = statuses.filter((status)=>["QUEUED","RUNNING","RETRYING"].includes(status)).length;
 
@@ -58,7 +59,8 @@ export default async function handler(req: any, res: any) {
       research:{ jobs:researchJobs.length, completed, active, exists_for_project:researchJobs.length>0 },
       pbi:{ audits:pbiAudits.length, latest_gate_passed: typeof pbiAudits?.[0]?.gate_passed === "boolean" ? pbiAudits[0].gate_passed : null },
     });
-  } catch (error:any) {
+  } catch (error_: unknown) {
+    const error = error_ as ErrorLike;
     return res.status(500).json({ ok:false, error:String(error?.message || error) });
   }
 }

@@ -1,3 +1,4 @@
+import type { ErrorLike } from "../error-like.js";
 import type { Chapter, ChapterBibliography, FetchLike, Reference } from "./types.ts";
 import { extractClaims, splitChapters, groupBlocks, wordCount } from "./extract.ts";
 import { searchCrossref, searchOpenAlex } from "./sources.ts";
@@ -44,7 +45,8 @@ export async function buildChapterBibliography(chapter: Chapter, o: ExpressOptio
     for (const [name, fn] of [["crossref", searchCrossref], ["openalex", searchOpenAlex]] as const) {
       try {
         pool.push(...(await fn(q, { fetch: o.fetch, rows: o.rowsPerQuery ?? 10, fromYear: o.fromYear, contact: o.contact })));
-      } catch (e: any) {
+      } catch (e_: unknown) {
+        const e = e_ as ErrorLike;
         warnings.push(`${name} falló para "${q}": ${e?.message || e}`);
       }
       if (o.delayMs) await sleep(o.delayMs);

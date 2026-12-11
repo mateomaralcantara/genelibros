@@ -1,3 +1,4 @@
+import type { ErrorLike } from "../../lib/error-like.js";
 import { createClient } from "@supabase/supabase-js";
 import { guardPaidRequest, respondGuardError } from "../request-guard.js";
 
@@ -219,7 +220,8 @@ export default async function handler(req: any, res: any) {
 
     try {
       await guardPaidRequest({ kind: "user", userId: String(user.id) }, "jobs");
-    } catch (guardError: any) {
+    } catch (guardError_: unknown) {
+      const guardError = guardError_ as ErrorLike;
       if (respondGuardError(res, guardError)) return;
       throw guardError;
     }
@@ -272,7 +274,8 @@ export default async function handler(req: any, res: any) {
       job,
       message: "Refinamiento durable encolado. Generará versiones candidatas; nunca modifica el manuscrito automáticamente.",
     });
-  } catch (error: any) {
+  } catch (error_: unknown) {
+    const error = error_ as ErrorLike;
     const status = Number(error?.statusCode || 500) || 500;
     return res.status(status).json({ ok: false, error: String(error?.message || error) });
   }

@@ -28,7 +28,7 @@ import {
 
 export type ComposerCallOpts = {
   task: ComposerTask;
-  state: any;
+  state: Record<string, unknown>;
   model: string;
   isDev: boolean;
   devApiKey?: string;
@@ -75,7 +75,7 @@ function extractJsonFromMessage(msg: string): any | null {
 function getErrorMessage(e: unknown): string {
   if (!e) return "";
   if (typeof e === "string") return e;
-  const anyE = e as any;
+  const anyE = e as Record<string, unknown>;
   if (typeof anyE?.message === "string") return anyE.message;
   try {
     return JSON.stringify(e);
@@ -108,8 +108,8 @@ function parseRetryDelayMs(e: unknown): number | null {
   const msg = getErrorMessage(e);
   const j = extractJsonFromMessage(msg);
   const retryDelay =
-    j?.error?.details?.find?.((d: any) => d?.retryDelay)?.retryDelay ||
-    j?.details?.find?.((d: any) => d?.retryDelay)?.retryDelay;
+    j?.error?.details?.find?.((d: Record<string, unknown>) => d?.retryDelay)?.retryDelay ||
+    j?.details?.find?.((d: Record<string, unknown>) => d?.retryDelay)?.retryDelay;
 
   if (typeof retryDelay === "string") {
     const m = retryDelay.match(/^(\d+(\.\d+)?)\s*s$/i);
@@ -122,7 +122,7 @@ function parseRetryDelayMs(e: unknown): number | null {
 }
 
 async function withRetry<T>(fn: () => Promise<T>, attempts = 4): Promise<T> {
-  let last: any = null;
+  let last: unknown = null;
 
   for (let i = 0; i < attempts; i++) {
     try {
@@ -151,7 +151,7 @@ async function withRetry<T>(fn: () => Promise<T>, attempts = 4): Promise<T> {
 }
 
 function getFallbackModels(primary: string): string[] {
-  const raw = (import.meta as any)?.env?.VITE_GEMINI_FALLBACK_MODELS ?? "";
+  const raw = (import.meta as { env?: { VITE_GEMINI_FALLBACK_MODELS?: unknown } })?.env?.VITE_GEMINI_FALLBACK_MODELS ?? "";
   const envList = String(raw)
     .split(",")
     .map((s) => s.trim())
@@ -167,33 +167,33 @@ function getFallbackModels(primary: string): string[] {
   return Array.from(new Set([primary, ...envList, ...defaults].map(normalize).filter(Boolean)));
 }
 
-function getBookTitle(state: any): string {
+function getBookTitle(state: Record<string, unknown>): string {
   return ensureString(state?.book_title, ensureString(state?.bookTitle, "Libro sin título"));
 }
 
-function getBookTopic(state: any): string {
+function getBookTopic(state: Record<string, unknown>): string {
   return ensureString(state?.book_topic, ensureString(state?.bookTopic, ""));
 }
 
-function getChapterTitle(state: any, n: number): string {
+function getChapterTitle(state: Record<string, unknown>, n: number): string {
   const outline = ensureArray<any>(state?.outline_12, []);
-  const item = outline.find((x: any) => Number(x?.chapter_number ?? 0) === n);
+  const item = outline.find((x: Record<string, unknown>) => Number(x?.chapter_number ?? 0) === n);
   const fromOutline = ensureString(item?.chapter_title, ensureString(item?.title, ""));
 
 
   const chapters = ensureArray<any>(state?.chapters, []);
-  const ch = chapters.find((x: any) => Number(x?.chapter_number ?? 0) === n);
+  const ch = chapters.find((x: Record<string, unknown>) => Number(x?.chapter_number ?? 0) === n);
   const fromChapter = ensureString(ch?.title, "");
   return pickCanonicalChapterTitle(n, fromOutline, item?.title, fromChapter, ch?.chapter_title);
 }
 
-function getOutlineHints(state: any, n: number) {
+function getOutlineHints(state: Record<string, unknown>, n: number) {
   const outline = ensureArray<any>(state?.outline_12, []);
-  const item = outline.find((x: any) => Number(x?.chapter_number ?? 0) === n);
+  const item = outline.find((x: Record<string, unknown>) => Number(x?.chapter_number ?? 0) === n);
   return {
     objective: ensureString(item?.objective, ""),
-    keyPoints: ensureArray<any>(item?.key_points, []).map(String).filter(Boolean).slice(0, 18),
-    subheads: ensureArray<any>(item?.subheads_h2, []).map(String).filter(Boolean).slice(0, 18),
+    keyPoints: ensureArray<unknown>(item?.key_points, []).map(String).filter(Boolean).slice(0, 18),
+    subheads: ensureArray<unknown>(item?.subheads_h2, []).map(String).filter(Boolean).slice(0, 18),
   };
 }
 
@@ -273,7 +273,7 @@ function getResearchContext(state: any): string {
   return "";
 }
 
-function buildFactualRules(state: any): string {
+function buildFactualRules(state: unknown): string {
   const domain = detectEditorialDomain(state);
   const researchContext = getResearchContext(state);
 
@@ -347,12 +347,12 @@ function buildFactualRules(state: any): string {
   return [...common, "", ...domainRules[domain], ...research].join("\n");
 }
 
-function buildPlainPrompt(action: LongAction, task: ComposerTask, state: any): { prompt: string; minWords: number } {
+function buildPlainPrompt(action: LongAction, task: ComposerTask, state: Record<string, unknown>): { prompt: string; minWords: number } {
   const title = getBookTitle(state);
   const topic = getBookTopic(state);
   const audience = ensureString(state?.audience, "");
   const tone = ensureString(state?.tone_style, "editorial, claro, profundo y profesional");
-  const targetWords = Math.max(800, Math.floor(Number((task as any)?.target_length_words ?? 0) || 0));
+  const targetWords = Math.max(800, Math.floor(Number((task as Record<string, unknown>)?.target_length_words ?? 0) || 0));
   const factualRules = buildFactualRules(state);
 
   if (action === "GENERATE_PROPOSAL") {
@@ -419,7 +419,7 @@ ${factualRules}
     };
   }
 
-  const n = Number((task as any)?.chapter_number ?? 0) || 0;
+  const n = Number((task as Record<string, unknown>)?.chapter_number ?? 0) || 0;
   const chapterTitle = getChapterTitle(state, n);
   const hints = getOutlineHints(state, n);
 
@@ -478,7 +478,7 @@ async function callGeminiPlain(args: {
   const ai = new GoogleGenAI({ apiKey: args.apiKey });
 
   const models = getFallbackModels(args.model);
-  let lastErr: any = null;
+  let lastErr: unknown = null;
 
   for (const m of models) {
     try {
@@ -486,11 +486,11 @@ async function callGeminiPlain(args: {
         ai.models.generateContent({
           model: m,
           contents: [{ role: "user", parts: [{ text: args.prompt }] }],
-          config: { maxOutputTokens: args.maxOutputTokens, temperature: args.temperature } as any,
+          config: { maxOutputTokens: args.maxOutputTokens, temperature: args.temperature } as unknown,
         })
       );
 
-      const text = cleanPlainText((resp as any)?.text || "");
+      const text = cleanPlainText((resp as { text?: unknown })?.text || "");
       if (countWordsQuick(text) < 40) throw new Error(`Respuesta demasiado corta del modelo ${m}.`);
       return text;
     } catch (e) {
@@ -575,7 +575,7 @@ async function ensureMinWordsByContinuing(args: {
   return text.trim();
 }
 
-function buildEngineResultFromText(action: LongAction, task: ComposerTask, state: any, rawText: string): EngineResult {
+function buildEngineResultFromText(action: LongAction, task: ComposerTask, state: unknown, rawText: string): EngineResult {
   const nextState: any = normalizeProjectState(state);
   const text = cleanPlainText(rawText);
   const words = countWordsQuick(text);
@@ -589,9 +589,9 @@ function buildEngineResultFromText(action: LongAction, task: ComposerTask, state
   }
 
   if (action === "GENERATE_CHAPTER") {
-    const n = Number((task as any)?.chapter_number ?? 0) || 0;
+    const n = Number((task as Record<string, unknown>)?.chapter_number ?? 0) || 0;
     const chapters = ensureArray<any>(nextState.chapters, []);
-    const idx = chapters.findIndex((c: any) => Number(c?.chapter_number ?? 0) === n);
+    const idx = chapters.findIndex((c: Record<string, unknown>) => Number(c?.chapter_number ?? 0) === n);
 
     const chapterText = stripChapterHeader(text);
     const chapter = {
@@ -614,13 +614,13 @@ function buildEngineResultFromText(action: LongAction, task: ComposerTask, state
 
   return validateEngineResult({
     ok: true,
-    dashboard: (state as any)?.dashboard ?? {},
+    dashboard: (state as Record<string, unknown>)?.dashboard ?? {},
     project_state_updated: nextState,
     master_document: { title: getBookTitle(nextState), text: master },
   });
 }
 
-async function repairDossierJsonWithGemini(apiKey: string, model: string, badText: string): Promise<any> {
+async function repairDossierJsonWithGemini(apiKey: string, model: string, badText: string): Promise<unknown> {
   const { GoogleGenAI } = await import("@google/genai");
   const ai = new GoogleGenAI({ apiKey });
 
@@ -641,7 +641,7 @@ async function repairDossierJsonWithGemini(apiKey: string, model: string, badTex
         responseMimeType: "application/json",
         maxOutputTokens: 4096,
         temperature: 0.0,
-      } as any,
+      } as unknown,
     })
   );
 
@@ -652,10 +652,10 @@ async function callLongSectionPlainDev(opts: ComposerCallOpts): Promise<EngineRe
   const apiKey = opts.devApiKey ?? "";
   if (!apiKey) throw new Error("Falta VITE_GEMINI_API_KEY en .env.local.");
 
-  const action = String((opts.task as any)?.action || "") as LongAction;
+  const action = String((opts.task as Record<string, unknown>)?.action || "") as LongAction;
   const { prompt, minWords } = buildPlainPrompt(action, opts.task, opts.state ?? {});
 
-  const targetWords = Math.max(0, Math.floor(Number((opts.task as any)?.target_length_words ?? 0) || 0));
+  const targetWords = Math.max(0, Math.floor(Number((opts.task as Record<string, unknown>)?.target_length_words ?? 0) || 0));
   const required = action === "GENERATE_CHAPTER" ? Math.max(2000, targetWords) : minWords;
 
   // 1) primera generación grande
@@ -704,7 +704,7 @@ async function callDossierJsonDev(opts: ComposerCallOpts): Promise<EngineResult>
 
   const prompt = `TASK:\n${JSON.stringify(opts.task)}\n\nPROJECT_STATE:\n${JSON.stringify(opts.state)}`;
   const models = getFallbackModels(opts.model);
-  let lastErr: any = null;
+  let lastErr: unknown = null;
 
   for (const m of models) {
     try {
@@ -717,7 +717,7 @@ async function callDossierJsonDev(opts: ComposerCallOpts): Promise<EngineResult>
             responseMimeType: "application/json",
             maxOutputTokens: opts.maxOutputTokensHint ?? 14000,
             temperature: 0.45,
-          } as any,
+          } as unknown,
         })
       );
 
@@ -726,7 +726,7 @@ async function callDossierJsonDev(opts: ComposerCallOpts): Promise<EngineResult>
         return validateEngineResult(safeJsonParse((resp as any)?.text || ""));
       } catch (e) {
         // 2) repair con Gemini (barato) si el JSON salió mal
-        const repaired = await repairDossierJsonWithGemini(apiKey, m, String((resp as any)?.text || ""));
+        const repaired = await repairDossierJsonWithGemini(apiKey, m, String((resp as { text?: unknown })?.text || ""));
         return validateEngineResult(repaired);
       }
     } catch (e) {
@@ -760,7 +760,7 @@ export function parseComposerHttpResponse(raw: string, status: number): EngineRe
 }
 
 export async function callComposer(opts: ComposerCallOpts): Promise<EngineResult> {
-  const action = String((opts.task as any)?.action || "");
+  const action = String((opts.task as Record<string, unknown>)?.action || "");
 
   if (opts.isDev) {
     if (action === "GENERATE_PROPOSAL" || action === "GENERATE_INTRODUCTION" || action === "GENERATE_CHAPTER") {

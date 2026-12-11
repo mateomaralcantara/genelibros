@@ -2,7 +2,7 @@ import type { Author, FetchLike, Reference, ReferenceType } from "./types.ts";
 
 type SearchOpts = { fetch: FetchLike; rows?: number; fromYear?: number; timeoutMs?: number; contact?: string };
 
-const first = (v: any): string => (Array.isArray(v) ? String(v[0] ?? "") : String(v ?? "")).trim();
+const first = (v: unknown): string => (Array.isArray(v) ? String(v[0] ?? "") : String(v ?? "")).trim();
 const cleanDoi = (d?: string | null) => (d ? d.replace(/^https?:\/\/(dx\.)?doi\.org\//i, "").trim().toLowerCase() : undefined);
 
 async function getJson(url: string, o: SearchOpts) {
@@ -29,7 +29,7 @@ export async function searchCrossref(query: string, o: SearchOpts): Promise<Refe
   const data = await getJson(url, o);
   return (data?.message?.items || [])
     .map((it: any): Reference => {
-      const authors: Author[] = (it.author || []).filter((a: any) => a.family).map((a: any) => ({ family: a.family, given: a.given }));
+      const authors: Author[] = (it.author || []).filter((a: Record<string, unknown>) => a.family).map((a: Record<string, unknown>) => ({ family: a.family, given: a.given }));
       const year = it.issued?.["date-parts"]?.[0]?.[0];
       const doi = cleanDoi(it.DOI);
       return {

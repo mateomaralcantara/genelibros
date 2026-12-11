@@ -1,3 +1,4 @@
+import type { ErrorLike } from "../src/lib/error-like.js";
 import React, { useEffect, useMemo, useState } from "react";
 import AuthConnectionMonitor from "./AuthConnectionMonitor";
 import LegacyManuscriptBootstrap12B3 from "./LegacyManuscriptBootstrap12B3";
@@ -13,8 +14,8 @@ type Props = {
   chapterNumber: number;
   targetWords: number;
   researchUrls: string[];
-  profile: any;
-  qualityReports: any[];
+  profile: Record<string, unknown>;
+  qualityReports: unknown[];
   onProjectUpdated: (project: Project) => void;
 };
 
@@ -22,7 +23,7 @@ const RESEARCH_DEPTHS = ["DEEP","SUPREME"] as string[];
 const DEEP_DEPTHS = ["FAST","DEEP","SUPREME","ULTRA"] as string[];
 const REFINERY_MODES = ["DEEP","SUPREME"] as string[];
 
-function arr(body: any): any[] {
+function arr(body: unknown): unknown[] {
   if (Array.isArray(body)) return body;
   for (const key of ["jobs", "items", "results", "data", "rows"]) {
     if (Array.isArray(body?.[key])) return body[key];
@@ -30,7 +31,7 @@ function arr(body: any): any[] {
   return body ? [body] : [];
 }
 
-function get(obj: any, paths: string[]): any {
+function get(obj: unknown, paths: string[]): unknown {
   for (const p of paths) {
     let cur = obj;
     let ok = true;
@@ -43,19 +44,19 @@ function get(obj: any, paths: string[]): any {
   return null;
 }
 
-function idOf(x: any): string {
+function idOf(x: unknown): string {
   return String(get(x, ["id", "job_id", "jobId", "uuid"]) || "");
 }
 
-function statusOf(x: any): string {
+function statusOf(x: unknown): string {
   return String(get(x, ["status", "state", "result.status"]) || "UNKNOWN").toUpperCase();
 }
 
-function isDone(x: any): boolean {
+function isDone(x: unknown): boolean {
   return ["COMPLETED", "COMPLETE", "DONE", "SUCCEEDED", "SUCCESS", "READY", "APPROVED"].includes(statusOf(x));
 }
 
-function latest(rows: any[]): any | null {
+function latest(rows: unknown[]): unknown | null {
   if (!rows.length) return null;
   return [...rows].sort((a, b) => {
     const ad = String(get(a, ["updated_at", "created_at", "createdAt"]) || "");
@@ -64,7 +65,7 @@ function latest(rows: any[]): any | null {
   })[0];
 }
 
-function versionIdOf(x: any): string {
+function versionIdOf(x: unknown): string {
   return String(get(x, [
     "version_id",
     "candidate_version_id",
@@ -76,11 +77,11 @@ function versionIdOf(x: any): string {
   ]) || "");
 }
 
-function applyIdOf(x: any): string {
+function applyIdOf(x: unknown): string {
   return String(get(x, ["apply_id", "application_id", "id", "result.apply_id"]) || "");
 }
 
-function projectFrom(x: any): Project | null {
+function projectFrom(x: unknown): Project | null {
   return (get(x, ["project", "result.project", "data.project"]) || null) as Project | null;
 }
 
@@ -90,12 +91,12 @@ function buildResearchInput(args: {
   targetWords: number;
   researchUrls: string[];
   researchDepth: string;
-  outline: any[];
+  outline: Record<string, unknown>[];
 }) {
   const { project, chapterNumber, targetWords, researchUrls, researchDepth, outline } = args;
-  const chapter = outline.find((x: any) => Number(x?.chapter_number) === chapterNumber) || {};
+  const chapter = outline.find((x: Record<string, unknown>) => Number(x?.chapter_number) === chapterNumber) || {};
   const chapterTitle = String(chapter?.chapter_title || chapter?.title || "");
-  const projectDescription = String((project as any)?.description || (project as any)?.synopsis || "");
+  const projectDescription = String((project as { description?: unknown })?.description || (project as { synopsis?: unknown })?.synopsis || "");
   const projectContext = JSON.stringify({
     title: project.title,
     description: projectDescription,
@@ -132,9 +133,9 @@ const SupremeAdvancedControl: React.FC<Props> = ({
   const [researchMaxSources, setResearchMaxSources] = useState(12);
   const [deepDepth, setDeepDepth] = useState(DEEP_DEPTHS.includes("SUPREME") ? "SUPREME" : (DEEP_DEPTHS.includes("DEEP") ? "DEEP" : DEEP_DEPTHS[0]));
   const [refineryMode, setRefineryMode] = useState(REFINERY_MODES.includes("SUPREME") ? "SUPREME" : (REFINERY_MODES.includes("DEEP") ? "DEEP" : REFINERY_MODES[0]));
-  const [researchBody, setResearchBody] = useState<any>(null);
-  const [deepBody, setDeepBody] = useState<any>(null);
-  const [refineryBody, setRefineryBody] = useState<any>(null);
+  const [researchBody, setResearchBody] = useState<unknown>(null);
+  const [deepBody, setDeepBody] = useState<unknown>(null);
+  const [refineryBody, setRefineryBody] = useState<unknown>(null);
   const [auditBody, setAuditBody] = useState<any>(null);
   const [selectedDeepId, setSelectedDeepId] = useState("");
   const [selectedRefineId, setSelectedRefineId] = useState("");
@@ -181,7 +182,8 @@ const SupremeAdvancedControl: React.FC<Props> = ({
   async function act(name: string, fn: () => Promise<void>) {
     setBusy(name);
     setError(null);
-    try { await fn(); } catch (e: any) { setError(String(e?.message || e)); } finally { setBusy(""); }
+    try { await fn(); } catch (e_: unknown) {
+      const e = e_ as ErrorLike; setError(String(e?.message || e)); } finally { setBusy(""); }
   }
 
   async function refreshResearch() {
@@ -356,7 +358,7 @@ const SupremeAdvancedControl: React.FC<Props> = ({
                       ...input,
                       topic: researchTopic.trim(),
                       objective: researchObjective.trim(),
-                      depth: researchDepth as any,
+                      depth: researchDepth as unknown,
                       max_sources: Math.max(
                         3,
                         Math.min(
@@ -418,7 +420,7 @@ const SupremeAdvancedControl: React.FC<Props> = ({
               {DEEP_DEPTHS.map((x) => <option key={x} value={x}>{x}</option>)}
             </select>
             <button type="button" disabled={Boolean(busy) || !researchReady} onClick={() => act("deep", async () => {
-              const chapter = outline.find((x: any) => Number(x?.chapter_number) === chapterNumber) || {};
+              const chapter = outline.find((x: Record<string, unknown>) => Number(x?.chapter_number) === chapterNumber) || {};
               const objective = "Producir el mejor candidato editorial posible para el capítulo " + chapterNumber + ": " + String(chapter?.chapter_title || chapter?.title || "") + ". Profundidad máxima, cero relleno, continuidad y rigor factual.";
               await enqueueDeepWork({ projectId: project.id, chapterNumber, objective, operation: "IMPROVE" as any, depth: deepDepth as any, targetWords });
               await refreshDeep();
@@ -429,15 +431,15 @@ const SupremeAdvancedControl: React.FC<Props> = ({
           <div className="mt-2 flex flex-wrap gap-2 items-center">
             <select value={selectedDeepId} onChange={(e) => setSelectedDeepId(e.target.value)} className="min-w-56 rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-xs">
               <option value="">Último job</option>
-              {deepJobs.map((x) => <option key={idOf(x)} value={idOf(x)}>{idOf(x).slice(0, 10)} · {statusOf(x)}{Boolean((x as any)?.is_applied) ? " · APPLIED ✓" : ""}</option>)}
+              {deepJobs.map((x) => <option key={idOf(x)} value={idOf(x)}>{idOf(x).slice(0, 10)} · {statusOf(x)}{Boolean((x as Record<string, unknown>)?.is_applied) ? " · APPLIED ✓" : ""}</option>)}
             </select>
-            <button type="button" disabled={Boolean(busy) || !idOf(selectedDeep) || statusOf(selectedDeep) !== "COMPLETED" || Boolean((selectedDeep as any)?.is_applied)} onClick={() => act("apply-deep", async () => {
+            <button type="button" disabled={Boolean(busy) || !idOf(selectedDeep) || statusOf(selectedDeep) !== "COMPLETED" || Boolean((selectedDeep as Record<string, unknown>)?.is_applied)} onClick={() => act("apply-deep", async () => {
               const body = await applyDeepWorkCandidate({ projectId: project.id, jobId: idOf(selectedDeep) });
               const p = projectFrom(body); if (p) onProjectUpdated(p);
               await refreshDeep();
-            })} className="rounded-lg bg-emerald-700 hover:bg-emerald-600 px-3 py-2 text-xs font-black disabled:opacity-30">{Boolean((selectedDeep as any)?.is_applied) ? "APLICADO ✓" : "APLICAR CANDIDATO"}</button>
+            })} className="rounded-lg bg-emerald-700 hover:bg-emerald-600 px-3 py-2 text-xs font-black disabled:opacity-30">{Boolean((selectedDeep as Record<string, unknown>)?.is_applied) ? "APLICADO ✓" : "APLICAR CANDIDATO"}</button>
           </div>
-          <Gate label="Deep Work Gate" ok={deepReady} detail={latestDeep ? (Boolean((latestDeep as any)?.is_applied) ? statusOf(latestDeep) + " · APPLIED ✓" : statusOf(latestDeep)) : "Pendiente"} />
+          <Gate label="Deep Work Gate" ok={deepReady} detail={latestDeep ? (Boolean((latestDeep as Record<string, unknown>)?.is_applied) ? statusOf(latestDeep) + " · APPLIED ✓" : statusOf(latestDeep)) : "Pendiente"} />
         </Section>
         {/* GENELIBROS_PBI_12B_PANEL */}
         {/* GENELIBROS_AUTH_CONNECTION_MONITOR */}
@@ -540,7 +542,7 @@ const Gate: React.FC<{ label: string; ok: boolean; detail: string }> = ({ label,
   </div>
 );
 
-const JsonPanel: React.FC<{ title: string; value: any }> = ({ title, value }) => (
+const JsonPanel: React.FC<{ title: string; value: unknown }> = ({ title, value }) => (
   <div className="rounded-xl border border-slate-800 bg-slate-900/70 p-3">
     <div className="text-[10px] font-black uppercase tracking-widest text-slate-400 mb-2">{title}</div>
     <pre className="max-h-96 overflow-auto whitespace-pre-wrap text-[10px] text-slate-300 bg-slate-950 rounded-lg p-3 border border-slate-800">{JSON.stringify(value, null, 2)}</pre>

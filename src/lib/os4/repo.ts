@@ -112,7 +112,7 @@ export async function insertOs4AgentRun(
   inputSummary: string
 ): Promise<void> {
   const uid = await requireUserId();
-  const out: any = response.output || {};
+  const out: Record<string, unknown> = response.output || {};
 
   const { error } = await supabase.from("os4_agent_runs").insert({
     user_id: uid,

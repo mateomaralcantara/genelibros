@@ -1,3 +1,4 @@
+import type { ErrorLike } from "../src/lib/error-like.js";
 import { GoogleGenAI } from "@google/genai";
 import { createClient } from "@supabase/supabase-js";
 import { applyRetryAfter } from "../src/server/rate-limit.js";
@@ -502,7 +503,7 @@ async function generateJson(args: {
   model: string;
   agent: Agent;
   action: string;
-  payload: any;
+  payload: unknown;
 }) {
   const prompt = [
     `ACTION: ${args.action}`,
@@ -521,7 +522,7 @@ async function generateJson(args: {
       responseMimeType: "application/json",
       maxOutputTokens: maxTokens(args.agent),
       temperature: temperature(args.agent),
-    } as any,
+    } as unknown,
   });
 
   try {
@@ -552,18 +553,18 @@ async function generateJson(args: {
         responseMimeType: "application/json",
         maxOutputTokens: maxTokens(args.agent),
         temperature: 0,
-      } as any,
+      } as unknown,
     });
 
     return {
       output: parseJson(repair.text || ""),
       raw: repair.text || "",
-      usage: (repair as any)?.usageMetadata || {},
+      usage: (repair as { usageMetadata?: unknown })?.usageMetadata || {},
     };
   }
 }
 
-export default async function handler(req: any, res: any) {
+export default async function handler(req: Record<string, unknown>, res: any) {
   if (req.method === "OPTIONS") return res.status(204).end();
   if (req.method !== "POST") {
     return res.status(405).json({ ok: false, error: "Method not allowed" });
@@ -637,7 +638,8 @@ export default async function handler(req: any, res: any) {
         };
       })(),
     });
-  } catch (error: any) {
+  } catch (error_: unknown) {
+    const error = error_ as ErrorLike;
     const status = Number(error?.statusCode || 500) || 500;
     applyRetryAfter(res, error);
     return res.status(status).json({

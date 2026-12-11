@@ -1,3 +1,4 @@
+import type { ErrorLike } from "../../lib/error-like.js";
 import { createClient } from "@supabase/supabase-js";
 
 export const maxDuration = 60;
@@ -28,7 +29,7 @@ async function readBody(req: any) {
   const raw = Buffer.concat(chunks).toString("utf8").trim(); return raw ? JSON.parse(raw) : {};
 }
 
-export default async function handler(req: any, res: any) {
+export default async function handler(req: Record<string, unknown>, res: any) {
   if (String(req.method || "").toUpperCase() !== "POST") return res.status(405).json({ ok: false, error: "Method not allowed" });
   try {
     const user = await authenticate(req);
@@ -56,7 +57,8 @@ export default async function handler(req: any, res: any) {
       return res.status(200).json({ ok: true, action: "rollback", rolled_back: Boolean(data) });
     }
     return res.status(400).json({ ok: false, error: "action inválida" });
-  } catch (error: any) {
+  } catch (error_: unknown) {
+    const error = error_ as ErrorLike;
     return res.status(Number(error?.statusCode || 500)).json({ ok: false, error: String(error?.message || error) });
   }
 }

@@ -1,3 +1,4 @@
+import type { ErrorLike } from "../../lib/error-like.js";
 import { createClient } from "@supabase/supabase-js";
 import { runProvenanceAudit } from "../provenance-bibliography-runtime.js";
 
@@ -23,7 +24,7 @@ function secretOf(req: any) {
   ).replace(/^Bearer\s+/i, "");
 }
 
-export default async function handler(req: any, res: any) {
+export default async function handler(req: Record<string, unknown>, res: any) {
   if (String(req.method || "POST").toUpperCase() !== "POST") {
     return res.status(405).json({ ok: false, error: "Método no permitido." });
   }
@@ -73,7 +74,8 @@ export default async function handler(req: any, res: any) {
       if (doneError) throw doneError;
 
       return res.status(200).json({ ok: true, processed: true, job_id: row.id, result });
-    } catch (error: any) {
+    } catch (error_: unknown) {
+      const error = error_ as ErrorLike;
       const attempts = Number(row.attempts || 1);
       const maxAttempts = Number(row.max_attempts || 3);
       const dead = attempts >= maxAttempts;
@@ -87,7 +89,8 @@ export default async function handler(req: any, res: any) {
       }).eq("id", row.id);
       throw error;
     }
-  } catch (error: any) {
+  } catch (error_: unknown) {
+    const error = error_ as ErrorLike;
     return res.status(500).json({ ok: false, error: String(error?.message || error) });
   }
 }

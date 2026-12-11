@@ -1,3 +1,4 @@
+import type { ErrorLike } from "../src/lib/error-like.js";
 import React, { useMemo, useState } from "react";
 import { getProvenanceSnapshot, runProvenanceAuditNow } from "../src/lib/provenance-bibliography/client";
 import type { Project } from "../types";
@@ -99,7 +100,8 @@ const ProvenanceBibliography12B: React.FC<Props> = ({ project, research }) => {
     setServerError(null);
     try {
       setServerSnapshot(await getProvenanceSnapshot(project.id));
-    } catch (error:any) {
+    } catch (error_: unknown) {
+      const error = error_ as ErrorLike;
       setServerError(String(error?.message || error));
     }
   };
@@ -109,7 +111,8 @@ const ProvenanceBibliography12B: React.FC<Props> = ({ project, research }) => {
     setServerError(null);
     try {
       setServerSnapshot(await runProvenanceAuditNow(project.id, null));
-    } catch (error:any) {
+    } catch (error_: unknown) {
+      const error = error_ as ErrorLike;
       setServerError(String(error?.message || error));
     } finally {
       setServerBusy(false);
@@ -118,7 +121,7 @@ const ProvenanceBibliography12B: React.FC<Props> = ({ project, research }) => {
 
 
   const m=useMemo(()=>{
-    const roots=[research,(project as any)?.state,project];
+    const roots=[research,(project as { state?: unknown })?.state,project];
     const sources=uniq(roots.flatMap((x)=>collect(x,SOURCE_KEYS)));
     const evidence=uniq(roots.flatMap((x)=>collect(x,EVIDENCE_KEYS)));
     const claims=uniq(roots.flatMap((x)=>collect(x,CLAIM_KEYS)));

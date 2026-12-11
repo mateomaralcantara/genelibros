@@ -1,5 +1,5 @@
 
-export default async function handler(req: any, res: any) {
+export default async function handler(req: Record<string, unknown>, res: any) {
   if (req.method !== "GET") {
     return res.status(405).json({
       ok: false,

@@ -213,7 +213,7 @@ export async function fail(
   workerId: string,
   error: unknown
 ) {
-  const message = String((error as any)?.message || error).slice(0, 6000);
+  const message = String((error as Record<string, unknown>)?.message || error).slice(0, 6000);
   const { data, error: rpcError } = await supabase.rpc("os4_fail_generation_job", {
     p_job_id: job.id,
     p_worker_id: workerId,

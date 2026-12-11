@@ -1,3 +1,4 @@
+import type { ErrorLike } from "../../lib/error-like.js";
 import crypto from "node:crypto";
 import { createClient } from "@supabase/supabase-js";
 
@@ -658,7 +659,8 @@ export default async function handler(
         chapters,
       });
 
-  } catch (error: any) {
+  } catch (error_: unknown) {
+    const error = error_ as ErrorLike;
 
     const status =
       Number(

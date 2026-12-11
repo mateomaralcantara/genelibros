@@ -13,8 +13,10 @@ import { enforceQuota, type QuotaBucket } from "./rate-limit.js";
  * Los workers internos (x-worker-secret) pasan sin comprobaciones.
  *
  * ACCESS_GATE_DISABLED=true desactiva el punto 1 (emergencias).
- * Si la base de datos no responde, por defecto deja pasar y lo registra
- * (el límite de uso sigue aplicando). ACCESS_GATE_FAIL_CLOSED=true lo rechaza.
+ * Si la base de datos no responde: en PRODUCCIÓN (VERCEL_ENV=production) se rechaza con 503
+ * (fail-closed); en desarrollo y preview deja pasar y lo registra (el límite de uso sigue
+ * aplicando). ACCESS_GATE_FAIL_CLOSED=true fuerza el rechazo en cualquier entorno y
+ * ACCESS_GATE_FAIL_OPEN=true permite dejar pasar en producción (emergencias).
  */
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -30,9 +32,14 @@ function adminClient() {
   return createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } });
 }
 
+function failClosed(): boolean {
+  if (flag("ACCESS_GATE_FAIL_CLOSED")) return true;
+  return process.env.VERCEL_ENV === "production" && !flag("ACCESS_GATE_FAIL_OPEN");
+}
+
 function infraFailure(reason: string, detail?: unknown) {
   console.error(`[access-gate] ${reason}`, detail ?? "");
-  if (flag("ACCESS_GATE_FAIL_CLOSED")) {
+  if (failClosed()) {
     throw Object.assign(new Error("No se pudo verificar tu acceso. Inténtalo más tarde."), { statusCode: 503 });
   }
 }
@@ -74,7 +81,7 @@ export async function guardPaidRequest(principal: RequestPrincipal, bucket: Quot
 }
 
 /** Respuesta JSON uniforme para errores de la guardia; devuelve true si respondió. */
-export function respondGuardError(res: any, error: any): boolean {
+export function respondGuardError(res: any, error: Record<string, unknown>): boolean {
   const status = Number(error?.statusCode);
   if (![403, 429, 503].includes(status)) return false;
   if (status === 429 && error?.retryAfterSeconds) {

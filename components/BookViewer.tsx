@@ -186,17 +186,17 @@ function reconstructFromChunks(chunks: any[]): string {
 }
 
 function getMasterText(project: Project): string {
-  const md: any = (project as any)?.master_document ?? {};
+  const md: Record<string, unknown> = (project as any)?.master_document ?? {};
   const direct = s(md?.text, '').trim();
   if (direct) return direct;
 
-  const fromChunks = reconstructFromChunks(arr<any>(md?.chunks, [])).trim();
+  const fromChunks = reconstructFromChunks(arr<unknown>(md?.chunks, [])).trim();
   if (fromChunks) return fromChunks;
 
   return '';
 }
 
-function getChapterNumber(ch: any, idx: number): number {
+function getChapterNumber(ch: Record<string, unknown>, idx: number): number {
   const raw = ch?.chapter_number ?? ch?.chapterNumber ?? ch?.number ?? idx + 1;
   const n = toInt(raw, idx + 1);
   return n > 0 ? n : idx + 1;
@@ -245,17 +245,17 @@ function highlightChildren(children: React.ReactNode, query: string, markClass: 
     if (!React.isValidElement(child)) return child;
 
     // Evita resaltar dentro de code/pre
-    const t = child.type as any;
+    const t = child.type as unknown;
     const isCodeLike = t === 'code' || t === 'pre';
 
     const nextChildren = highlightChildren(
-      (child.props as any)?.children as React.ReactNode,
+      (child.props as Record<string, unknown>)?.children as React.ReactNode,
       query,
       markClass,
       isCodeLike
     );
 
-    return React.cloneElement(child as React.ReactElement<any>, undefined, nextChildren);
+    return React.cloneElement(child as React.ReactElement<unknown>, undefined, nextChildren);
   });
 }
 
@@ -504,7 +504,7 @@ const BookViewer: React.FC<BookViewerProps> = ({ project, onEditSection }) => {
 
     const proposal = s(st?.proposal?.text, '').trim();
     const intro = s(st?.introduction?.text, '').trim();
-    const outline = arr<any>(st?.outline_12, []).length > 0;
+    const outline = arr<unknown>(st?.outline_12, []).length > 0;
 
     if (proposal) out.push({ key: 'PROPOSAL', label: 'Propuesta editorial' });
     if (intro) out.push({ key: 'INTRO', label: 'Introducción' });
@@ -537,7 +537,7 @@ const BookViewer: React.FC<BookViewerProps> = ({ project, onEditSection }) => {
 
     if (sectionKey.startsWith('CHAPTER:')) {
       const n = Number.parseInt(sectionKey.split(':')[1] || '0', 10);
-      const ch = arr<any>(st?.chapters, []).find((c: any) => Number(c?.chapter_number ?? c?.chapterNumber ?? 0) === n);
+      const ch = arr<any>(st?.chapters, []).find((c: Record<string, unknown>) => Number(c?.chapter_number ?? c?.chapterNumber ?? 0) === n);
       return {
         kind: 'chapter' as const,
         chapterNumber: n,
@@ -578,7 +578,7 @@ const BookViewer: React.FC<BookViewerProps> = ({ project, onEditSection }) => {
   const saveEdit = useCallback(() => {
     if (!onEditSection || !editable) return;
 
-    if ((editable as any).kind === 'chapter') {
+    if ((editable as Record<string, unknown>).kind === 'chapter') {
       onEditSection({
         kind: 'chapter',
         chapterNumber: (editable as any).chapterNumber,
@@ -587,7 +587,7 @@ const BookViewer: React.FC<BookViewerProps> = ({ project, onEditSection }) => {
       });
     } else {
       onEditSection({
-        kind: (editable as any).kind,
+        kind: (editable as Record<string, unknown>).kind,
         text: draftText,
       } as any);
     }
@@ -622,7 +622,7 @@ const BookViewer: React.FC<BookViewerProps> = ({ project, onEditSection }) => {
   // - La sección actual ya no existe (key inválida), o
   const prevProjectIdRef = useRef<string | null>(null);
   useEffect(() => {
-    const projectId = (project as any)?.id ? String((project as any).id) : null;
+    const projectId = (project as { id?: unknown })?.id ? String((project as { id?: unknown }).id) : null;
     const projectChanged = prevProjectIdRef.current !== projectId;
     prevProjectIdRef.current = projectId;
 
@@ -690,7 +690,7 @@ const BookViewer: React.FC<BookViewerProps> = ({ project, onEditSection }) => {
   const scrollToId = useCallback((id: string) => {
     const root = scrollRef.current;
     if (!root) return;
-    const esc = (globalThis as any)?.CSS?.escape ? (CSS as any).escape(id) : id;
+    const esc = (globalThis as { CSS?: { escape?: unknown } })?.CSS?.escape ? (CSS as any).escape(id) : id;
     const target = root.querySelector(`#${esc}`);
     if (target && 'scrollIntoView' in target) {
       (target as HTMLElement).scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -813,7 +813,7 @@ const BookViewer: React.FC<BookViewerProps> = ({ project, onEditSection }) => {
   );
 
   const title = useMemo(
-    () => s((project as any)?.title, s((project as any)?.state?.book_title, 'Documento')),
+    () => s((project as { title?: unknown })?.title, s((project as { state?: { book_title?: unknown } })?.state?.book_title, 'Documento')),
     [project]
   );
 
@@ -1076,7 +1076,7 @@ const BookViewer: React.FC<BookViewerProps> = ({ project, onEditSection }) => {
           >
             {isEditing && canEdit ? (
               <div className="space-y-3">
-                {(editable as any)?.kind === 'chapter' && (
+                {(editable as Record<string, unknown>)?.kind === 'chapter' && (
                   <div>
                     <div className="text-[10px] font-black tracking-widest uppercase text-slate-400">Título</div>
                     <input

@@ -1,3 +1,4 @@
+import type { ErrorLike } from "../../lib/error-like.js";
 import { createClient } from "@supabase/supabase-js";
 import {
   auditGlobalManuscriptStep,
@@ -236,7 +237,7 @@ async function fail(
   error: unknown,
 ) {
   const message = String(
-    (error as any)?.message || error,
+    (error as Record<string, unknown>)?.message || error,
   ).slice(0, 6000);
 
   const { data, error: rpcError } = await supabase.rpc(
@@ -851,7 +852,7 @@ async function readBody(req: any): Promise<any> {
 }
 
 export default async function handler(
-  req: any,
+  req: Record<string, unknown>,
   res: any,
 ) {
   if (req.method === "OPTIONS") {
@@ -972,7 +973,8 @@ export default async function handler(
       job: current || null,
       latency_ms: Date.now() - started,
     });
-  } catch (error: any) {
+  } catch (error_: unknown) {
+    const error = error_ as ErrorLike;
     const statusCode =
       Number(error?.statusCode || 500) || 500;
 
