@@ -1,5 +1,5 @@
 // Panel de pagos (solo admin): transferencias por verificar, historial y
-// configuración de métodos de pago (PayPal / transferencia + datos bancarios).
+// configuración de métodos de pago (Paddle, PayPal, transferencia + datos bancarios).
 
 import React, { useCallback, useEffect, useState } from "react";
 import {
@@ -67,17 +67,17 @@ const PendingRow: React.FC<{ p: Row; onDone: () => void; onError: (m: string) =>
 
 const RefundForm: React.FC<{ p: Row; onDone: (status: string) => void; onClose: () => void }> = ({ p, onDone, onClose }) => {
   const left = Math.round((p.amount - p.refunded_amount) * 100) / 100;
-  const paypal = p.provider === "PAYPAL";
+  const online = p.provider === "PAYPAL" ? "PayPal" : p.provider === "PADDLE" ? "Paddle" : null;
   const [amount, setAmount] = useState(left.toFixed(2));
   const [ref, setRef] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const value = Math.round(Number(amount) * 100) / 100;
-  const valid = value > 0 && value <= left && (paypal || Boolean(ref.trim()));
+  const valid = value > 0 && value <= left && (Boolean(online) || Boolean(ref.trim()));
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     const what = `${p.currency} ${value.toFixed(2)} a ${p.email ?? p.user_id}`;
-    if (!confirm(paypal ? `PayPal devolverá ${what}. No se puede deshacer. ¿Continuar?` : `¿Confirmas que ya devolviste ${what} por transferencia?`)) return;
+    if (!confirm(online ? `${online} devolverá ${what}. No se puede deshacer. ¿Continuar?` : `¿Confirmas que ya devolviste ${what} por transferencia?`)) return;
     setBusy(true);
     setError(null);
     try {
@@ -93,14 +93,14 @@ const RefundForm: React.FC<{ p: Row; onDone: (status: string) => void; onClose: 
         Importe a devolver ({p.currency}, máximo {left.toFixed(2)})
         <input className={`${input} mt-1`} type="number" min="0.01" max={left} step="0.01" value={amount} onChange={(e) => setAmount(e.target.value)} />
       </label>
-      {!paypal && (
+      {!online && (
         <label className="text-slate-300">
           Referencia de la devolución
           <input className={`${input} mt-1`} value={ref} onChange={(e) => setRef(e.target.value)} />
         </label>
       )}
       <button type="submit" disabled={busy || !valid} className={`${btn} bg-red-700 text-white hover:bg-red-600`}>
-        {busy ? "Procesando…" : paypal ? "Reembolsar en PayPal" : "Registrar devolución"}
+        {busy ? "Procesando…" : online ? `Reembolsar en ${online}` : "Registrar devolución"}
       </button>
       <button type="button" disabled={busy} onClick={onClose} className={`${btn} bg-slate-800 text-slate-200`}>Cancelar</button>
       <p className="w-full text-slate-400">También se retiran los créditos de esta compra que el cliente no haya gastado, en proporción a lo devuelto.</p>
@@ -158,11 +158,24 @@ const PaymentsAdmin: React.FC = () => {
         <section>
           <h3 className="mb-2 text-sm font-black uppercase tracking-widest text-amber-200">Métodos de pago</h3>
           <div className="space-y-3 rounded-xl border border-slate-800 bg-slate-900 p-4 text-sm">
-            <label className="flex items-center gap-2">
+            <label className="flex flex-wrap items-center gap-2">
+              <input type="checkbox" checked={Boolean(methods.paddle_enabled)} onChange={(e) => setMethods({ ...methods, paddle_enabled: e.target.checked })} />
+              Tarjeta con Paddle
+              <span className={`text-xs ${config?.paddle?.env === "live" && config.paddle.webhook ? "text-emerald-300" : "text-amber-300"}`}>
+                {!config?.paddle?.env
+                  ? "(faltan PADDLE_API_KEY y PADDLE_CLIENT_TOKEN en Vercel)"
+                  : !config.paddle.webhook
+                    ? "(falta PADDLE_WEBHOOK_SECRET en Vercel: sin él no se registran las renovaciones)"
+                    : config.paddle.env === "live"
+                      ? "(cobros reales)"
+                      : "(modo de prueba: solo lo ven los administradores)"}
+              </span>
+            </label>
+            <label className="flex flex-wrap items-center gap-2">
               <input type="checkbox" checked={methods.paypal_enabled} onChange={(e) => setMethods({ ...methods, paypal_enabled: e.target.checked })} />
-              PayPal y tarjeta
+              PayPal
               <span className={`text-xs ${config?.paypal.env ? "text-emerald-300" : "text-amber-300"}`}>
-                {config?.paypal.env ? `(credenciales configuradas · ${config.paypal.env})` : "(faltan PAYPAL_CLIENT_ID y PAYPAL_CLIENT_SECRET en Vercel)"}
+                {config?.paypal.env ? (config.paypal.env === "live" ? "(cobros reales)" : "(modo de prueba: solo lo ven los administradores)") : "(faltan PAYPAL_CLIENT_ID y PAYPAL_CLIENT_SECRET en Vercel)"}
               </span>
             </label>
             <label className="flex items-center gap-2">
@@ -190,7 +203,7 @@ const PaymentsAdmin: React.FC = () => {
                 <td className="py-1.5 text-slate-400">{new Date(p.created_at).toLocaleString("es-DO")}</td>
                 <td className="py-1.5 text-slate-200">{p.email ?? p.user_id.slice(0, 8)}</td>
                 <td className="py-1.5">{p.catalog_code ?? p.purpose}</td>
-                <td className="py-1.5">{p.provider === "PAYPAL" ? "PayPal" : "Transferencia"}</td>
+                <td className="py-1.5">{p.provider === "PAYPAL" ? "PayPal" : p.provider === "PADDLE" ? "Paddle" : "Transferencia"}</td>
                 <td className="py-1.5 text-right text-amber-200">{p.currency} {p.amount.toFixed(2)}</td>
                 <td className="py-1.5 pl-3 text-right font-bold">
                   {PAYMENT_STATUS_LABELS[p.status]}
@@ -212,7 +225,7 @@ const PaymentsAdmin: React.FC = () => {
                       onClose={() => setRefunding(null)}
                       onDone={(status) => {
                         setRefunding(null);
-                        setNotice(status === "PENDING" ? "PayPal está procesando el reembolso; se registrará al completarse." : "Reembolso registrado.");
+                        setNotice(status === "PENDING" ? "El reembolso está pendiente de aprobación; se registrará solo al completarse." : "Reembolso registrado.");
                         load();
                       }}
                     />

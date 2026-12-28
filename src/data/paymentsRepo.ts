@@ -1,4 +1,4 @@
-// Pagos: PayPal (vía /api/payments) y transferencia (RPC con RLS).
+// Pagos: Paddle y PayPal (vía /api/payments) y transferencia (RPC con RLS).
 // Ver supabase/migrations/20261120_checkout_paypal_transfer.sql y api/payments.ts.
 
 import { authHeaders, supabase } from "../lib/supabase";
@@ -9,10 +9,11 @@ function fail(context: string, error: any): never {
 
 export type PaymentConfig = {
   paypal: { enabled: boolean; clientId: string | null; env: string | null };
+  paddle?: { enabled: boolean; clientToken: string | null; env: string | null; webhook: boolean };
   transfer: { enabled: boolean };
 };
 
-export type PaymentMethods = { paypal_enabled: boolean; transfer_enabled: boolean; transfer_instructions: string };
+export type PaymentMethods = { paddle_enabled?: boolean; paypal_enabled: boolean; transfer_enabled: boolean; transfer_instructions: string };
 
 export type PaymentOrder = {
   id: string;
@@ -78,6 +79,47 @@ export async function paypalCreate(target: { code: string } | { editorialOrderId
 export async function paypalCapture(paypalOrderId: string): Promise<"PAID" | "PENDING"> {
   const body = await api("paypal-capture", { paypalOrderId });
   return body.status;
+}
+
+/* ------------------------------ Paddle ------------------------------ */
+
+export async function paddleCreate(code: string): Promise<string> {
+  return (await api("paddle-create", { code })).transactionId;
+}
+
+/** El cobro puede tardar unos segundos en cerrarse; después lo confirma el aviso de Paddle. */
+export async function paddleConfirm(transactionId: string, tries = 6, waitMs = 2000): Promise<"PAID" | "PENDING"> {
+  for (let i = 0; ; i++) {
+    const { status } = await api("paddle-confirm", { transactionId });
+    if (status === "PAID" || i >= tries - 1) return status;
+    await new Promise((r) => setTimeout(r, waitMs));
+  }
+}
+
+export type Subscription = {
+  id: string;
+  provider_subscription_id: string;
+  catalog_code: string | null;
+  credits: number | null;
+  status: "active" | "trialing" | "past_due" | "paused" | "canceled";
+  current_period_end: string | null;
+  cancel_at: string | null;
+};
+
+/** Vacío si falta la migración 20261230. */
+export async function listMySubscriptions(): Promise<Subscription[]> {
+  const { data: u } = await supabase.auth.getUser();
+  if (!u.user) return [];
+  const { data } = await supabase.from("payment_subscriptions").select("*").eq("user_id", u.user.id).order("created_at", { ascending: false }).limit(10);
+  return ((data as Subscription[]) ?? []).filter((s) => s.status !== "canceled");
+}
+
+export async function cancelSubscription(s: Subscription): Promise<void> {
+  await api("paddle-cancel", { subscriptionId: s.provider_subscription_id });
+}
+
+export async function subscriptionPortalUrl(s: Subscription): Promise<string> {
+  return (await api("paddle-manage", { subscriptionId: s.provider_subscription_id })).url;
 }
 
 /* --------------------------- Transferencia --------------------------- */
@@ -158,9 +200,9 @@ export async function rejectPayment(paymentId: string): Promise<void> {
   if (error) fail("No se pudo rechazar", error);
 }
 
-/** PayPal devuelve el dinero al momento; en transferencias solo se registra la devolución ya hecha. */
+/** PayPal y Paddle devuelven el dinero; en transferencias solo se registra la devolución ya hecha. */
 export async function refundPayment(p: PaymentOrder, amount: number, reference: string): Promise<string> {
-  if (p.provider === "PAYPAL") return (await api("paypal-refund", { paymentOrderId: p.id, amount })).status;
+  if (p.provider === "PAYPAL" || p.provider === "PADDLE") return (await api("refund", { paymentOrderId: p.id, amount })).status;
   const { data, error } = await supabase.rpc("admin_record_transfer_refund", { p_payment_id: p.id, p_amount: amount, p_reference: reference });
   if (error) fail("No se pudo registrar el reembolso", error);
   return data as string;

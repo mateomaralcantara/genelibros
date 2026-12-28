@@ -106,7 +106,7 @@ const ServicesHub: React.FC<{ onBack?: () => void; onOpenAdmin?: () => void }> =
   const freePlan = catalog.find((i) => i.kind === "FREE" && i.active);
   const [checkout, setCheckout] = useState<CheckoutTarget | null>(null);
   const buy = (item: CatalogItem) =>
-    item.price_usd != null && setCheckout({ type: "catalog", code: item.code, name: item.name, amountUsd: item.price_usd, credits: item.credits });
+    item.price_usd != null && setCheckout({ type: "catalog", code: item.code, name: item.name, amountUsd: item.price_usd, credits: item.credits, interval: item.billing_interval });
   const KIND_BY_MODALITY = { A: "BOOK", B: "SUBSCRIPTION", C: "CREDIT_PACK", D: "EDITORIAL_TIER" } as const;
 
   return (

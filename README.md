@@ -53,6 +53,7 @@ En local (`npm run dev`) el navegador llama a Gemini directamente con `VITE_GEMI
 | `SUPABASE_ANON_KEY` | Sí* | Validar sesiones (*o `VITE_SUPABASE_ANON_KEY`) |
 | `SUPABASE_SERVICE_ROLE_KEY` | Sí | Acceso de servidor: colas, cuotas, `has_access`. **Nunca con `VITE_`** |
 | `GEMINI_API_KEY` | Sí | Clave de Gemini del servidor |
+| `PADDLE_API_KEY`, `PADDLE_CLIENT_TOKEN`, `PADDLE_WEBHOOK_SECRET` | No | Cobro con tarjeta y suscripciones. El token `test_`/`live_` decide el entorno |
 | `OS4_WORKER_SECRET` | Sí | Secreto de los workers (también lo aceptan refinery y deep-work) |
 | `RESEARCH_WORKER_SECRET`, `DEEP_WORKER_SECRET`, `REFINERY_WORKER_SECRET` | No | Secretos específicos por worker |
 | `RESEARCH_SEARCH_ENDPOINT`, `RESEARCH_API_KEY` | No | Proveedor de búsqueda web para `/api/research` |
@@ -98,6 +99,7 @@ Guía completa: **[`supabase/README.md`](supabase/README.md)**.
 | `20261120_checkout_paypal_transfer.sql` | Cobro con PayPal y transferencia, monedero de créditos y activación de la cuenta al pagar. Ver [`docs/modelo-comercial.md`](docs/modelo-comercial.md) |
 | `20261121_free_plan.sql` | Plan gratis: título y títulos de capítulos hasta un tope de palabras (editable en Precios), con contador por usuario. Ver [`docs/modelo-comercial.md`](docs/modelo-comercial.md) |
 | `20261122_credit_consumption.sql` | Descuenta créditos en cada operación con IA, caducan los de suscripción y se devuelven si falla. Ver [`docs/modelo-comercial.md`](docs/modelo-comercial.md) |
+| `20261230_paddle_subscriptions.sql` | Suscripciones con renovación automática por Paddle. Requiere `20261123_refunds.sql`. Ver [`docs/modelo-comercial.md`](docs/modelo-comercial.md) |
 | `20261117_dedupe_singleton_sections.sql` | Una sola propuesta e introducción por libro: une duplicados (conserva la más reciente con texto y todo el historial) y lo impide en adelante |
 
 `.github/workflows/database-schema.yml` instala el esquema completo en un Postgres vacío en cada PR que toque SQL.

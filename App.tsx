@@ -62,6 +62,8 @@ import { useCreditStatus } from "./src/hooks/useCreditStatus";
 import { CreditsBanner, FREE_PLAN_UPGRADE_TEXT, FreePlanBanner, FreePlanTeaser, UpgradeModal } from "./components/FreePlan";
 import { listCatalog } from "./src/data/pricingRepo";
 import { cheapestPaidPlans, type CatalogItem } from "./src/lib/commercial/pricing";
+import { getPaymentConfig } from "./src/data/paymentsRepo";
+import { loadPaddle } from "./src/lib/paddleCheckout";
 import ResizeHandle from "./components/ResizeHandle";
 import ViewBar, { isZoom } from "./components/ViewBar";
 import { useFocusMode } from "./src/hooks/useFocusMode";
@@ -229,6 +231,14 @@ const App: React.FC = () => {
     listCatalog()
       .then((items) => setGuestFreePlan(items.find((i) => i.kind === "FREE" && i.active) ?? null))
       .catch(() => setGuestFreePlan(null));
+  }, [session]);
+  // Enlaces de pago que Paddle envía por correo (?_ptxn=…): Paddle.js los abre al cargar.
+  useEffect(() => {
+    if (!new URLSearchParams(window.location.search).has("_ptxn")) return;
+    void (async () => {
+      const { paddle } = await getPaymentConfig();
+      if (paddle?.enabled && paddle.clientToken) await loadPaddle(paddle.clientToken);
+    })().catch((e) => console.error("[paddle]", e));
   }, [session]);
   const [pendingIdea, setPendingIdea] = useState("");
   useEffect(() => {
@@ -1240,7 +1250,7 @@ const targetWords =
       {checkoutItem && (
         <Suspense fallback={null}>
           <CheckoutDialog
-            target={{ type: "catalog", code: checkoutItem.code, name: checkoutItem.name, amountUsd: Number(checkoutItem.price_usd), credits: checkoutItem.credits }}
+            target={{ type: "catalog", code: checkoutItem.code, name: checkoutItem.name, amountUsd: Number(checkoutItem.price_usd), credits: checkoutItem.credits, interval: checkoutItem.billing_interval }}
             onClose={() => {
               setCheckoutItem(null);
               setUpgradeReason(null);

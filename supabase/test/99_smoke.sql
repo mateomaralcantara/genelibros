@@ -563,3 +563,54 @@ begin
   if exists (select 1 from public.project_images where project_id = p) then raise exception 'Las imágenes sobrevivieron al libro'; end if;
 end $$;
 select 'IMAGENES OK';
+
+-- ---------- Paddle: suscripciones (20261230) ----------
+do $$
+declare u uuid := '7c7c7c7c-0000-4000-8000-000000000001'; other uuid := '7c7c7c7c-0000-4000-8000-000000000002'; p uuid; r uuid; b integer; n integer; s public.payment_subscriptions;
+begin
+  perform set_config('request.jwt.claim.role', 'service_role', true);
+  insert into auth.users(id) values (u), (other) on conflict do nothing;
+  insert into public.payment_orders(user_id, purpose, kind, amount, currency, provider, provider_order_id, idempotency_key, catalog_code, credits)
+  values (u, 'SUBSCRIPTION', 'RECURRING', 25, 'USD', 'PADDLE', 'txn_1', 'PADDLE:a', 'SUB_AUTOR_INICIAL', 300) returning id into p;
+  if public.sync_provider_subscription('PADDLE', 'sub_1', null, 'ctm_1', 'active', now() + interval '1 month', null, now()) then
+    raise exception 'Creó una suscripción sin pedido';
+  end if;
+  begin
+    perform public.record_subscription_renewal('PADDLE', 'sub_1', 'txn_2', 25, 'USD');
+    raise exception 'Renovó una suscripción desconocida';
+  exception when raise_exception then if sqlerrm not like 'Suscripción desconocida%' then raise; end if; end;
+  perform public.record_provider_payment(p, 'PADDLE', 'txn_1', 25, 'USD');
+  if not public.sync_provider_subscription('PADDLE', 'sub_1', p, 'ctm_1', 'active', now() + interval '1 month', null, now()) then raise exception 'No creó la suscripción'; end if;
+
+  -- Renovación repetida: un solo pedido y una sola entrega.
+  r := public.record_subscription_renewal('PADDLE', 'sub_1', 'txn_2', 25, 'USD');
+  if r <> public.record_subscription_renewal('PADDLE', 'sub_1', 'txn_2', 25, 'USD') then raise exception 'Renovación duplicada'; end if;
+  select balance into b from public.credit_balances where user_id = u;
+  if b <> 600 then raise exception 'Créditos tras renovar: %', b; end if;
+  select count(*) into n from public.payment_orders where user_id = u and status = 'PAID' and fulfilled_at is not null;
+  if n <> 2 then raise exception 'Pedidos: %', n; end if;
+
+  -- Baja; un aviso anterior que llega tarde no la deshace.
+  perform public.sync_provider_subscription('PADDLE', 'sub_1', null, null, 'canceled', null, null, now() + interval '1 minute');
+  perform public.sync_provider_subscription('PADDLE', 'sub_1', null, null, 'active', null, null, now());
+  select * into s from public.payment_subscriptions where provider_subscription_id = 'sub_1';
+  if s.status <> 'canceled' or s.credits <> 300 or s.provider_customer_id <> 'ctm_1' then raise exception 'Suscripción: %', s; end if;
+
+  set local role authenticated;
+  perform set_config('request.jwt.claim.role', 'authenticated', true);
+  perform set_config('request.jwt.claim.sub', other::text, true);
+  select count(*) into n from public.payment_subscriptions;
+  if n <> 0 then raise exception 'Otro usuario ve la suscripción'; end if;
+  perform set_config('request.jwt.claim.sub', u::text, true);
+  select count(*) into n from public.payment_subscriptions;
+  if n <> 1 then raise exception 'No ve su suscripción'; end if;
+  update public.payment_subscriptions set credits = 99999;
+  get diagnostics n = row_count;
+  if n <> 0 then raise exception 'El cliente cambió su suscripción'; end if;
+  begin
+    perform public.record_subscription_renewal('PADDLE', 'sub_1', 'txn_9', 25, 'USD');
+    raise exception 'El cliente se renovó solo';
+  exception when insufficient_privilege then null; end;
+  reset role;
+end $$;
+select 'PADDLE OK';

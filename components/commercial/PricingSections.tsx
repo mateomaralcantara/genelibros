@@ -5,7 +5,7 @@ import React from "react";
 import { byKind, formatUsd, pricePerCredit, type CatalogItem } from "../../src/lib/commercial/pricing";
 
 const PAYMENTS_NOTE =
-  "Paga con PayPal (o tarjeta a través de PayPal) o por transferencia bancaria. Las compras se activan en cuanto el pago queda confirmado.";
+  "Paga con tarjeta, PayPal o transferencia bancaria, según lo que esté disponible al comprar. Las compras se activan en cuanto el pago queda confirmado.";
 
 /** Lo provee ServicesHub: abre la ventana de pago del producto. */
 export const BuyContext = React.createContext<((item: CatalogItem) => void) | null>(null);

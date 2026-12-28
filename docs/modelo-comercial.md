@@ -140,12 +140,39 @@ CONTRATADO. El importe siempre sale del catálogo o de la propuesta, nunca del n
    eventos *Payment capture completed*, *Payment capture refunded* y *Payment capture reversed*, y copia su id en `PAYPAL_WEBHOOK_ID`.
 4. Redeploy y en **Panel del equipo → Pagos** marca «PayPal y tarjeta».
 
+### Activar Paddle (tarjeta y suscripciones)
+
+Migración: `supabase/migrations/20261230_paddle_subscriptions.sql` · Servidor: `src/server/paddle.ts` y `src/server/paddle-payments.ts`.
+
+Primero en la cuenta de pruebas (https://sandbox-vendors.paddle.com) y, cuando Paddle apruebe la cuenta real, se repite en ella.
+
+1. Ejecuta la migración en Supabase.
+2. En Paddle → *Developer tools → Authentication*: crea una **API key** (permisos de lectura y escritura en
+   transacciones, suscripciones, ajustes, productos, precios y sesiones del portal de clientes) y un **client-side token**.
+3. En *Checkout → Checkout settings*, pon tu web como **Default payment link**. Sin él, Paddle no deja crear cobros.
+4. En *Developer tools → Notifications* crea un destino a `https://TU-DOMINIO/api/payments?action=paddle-webhook`
+   con los eventos `transaction.completed`, `adjustment.created`, `adjustment.updated`, `subscription.created`,
+   `subscription.updated`, `subscription.canceled` y `subscription.past_due`. Copia su secreto.
+5. En Vercel añade `PADDLE_API_KEY`, `PADDLE_CLIENT_TOKEN` y `PADDLE_WEBHOOK_SECRET`, y vuelve a desplegar.
+6. En **Panel del equipo → Pagos** marca «Tarjeta con Paddle».
+
+Cómo funciona:
+- **Modo de prueba:** con un token `test_…` solo los administradores ven y usan el método, para que nadie obtenga
+  créditos con tarjetas de prueba. Lo mismo vale para PayPal en `sandbox`.
+- **Precio:** sale del catálogo, en USD y con impuestos incluidos (Paddle los descuenta de lo que recibes).
+- **Renovación:** cada cobro mensual crea un pedido pagado y suma los créditos una sola vez. La suscripción conserva
+  el precio y los créditos que se contrataron, aunque cambies el catálogo.
+- **Baja:** en «Mis pagos»; sigue activa hasta el final del mes pagado. Para cambiar de plan se cancela y se contrata otro.
+- **Reembolsos:** desde el panel. Paddle puede dejarlos pendientes de aprobación; se registran al aprobarse. Reembolsar
+  no cancela la suscripción.
+- **Servicio editorial:** no se ofrece con Paddle, porque sus normas no admiten servicios hechos por personas.
+
 ### Activar transferencia
 En **Panel del equipo → Pagos** escribe los datos de la cuenta (banco, tipo, número, titular, RNC/cédula,
 dónde enviar el comprobante) y guarda.
 
 ### Limitaciones actuales
-- Las suscripciones se cobran mes a mes como pago único (sin renovación automática todavía; fase 4).
+- La renovación automática solo existe con Paddle; con PayPal y transferencia se paga cada mes a mano.
 - PayPal no admite DOP: los encargos editoriales en DOP se pagan por transferencia.
 
 ## Reembolsos
