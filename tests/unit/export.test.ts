@@ -2,8 +2,8 @@ import { describe, expect, it } from "vitest";
 import { Packer } from "docx";
 import { unzipSync, strFromU8 } from "fflate";
 import { detectLanguage } from "../../utils/exportBook";
-import { DEFAULT_LAYOUT, normalizeLayout } from "../../src/lib/bookDesign";
-import { fitText, readCover } from "../../utils/cover";
+import { DEFAULT_LAYOUT, fitImagesToChapters, normalizeLayout } from "../../src/lib/bookDesign";
+import { fitText, readJpeg } from "../../utils/cover";
 import { buildEpub } from "../../utils/epub";
 import { parseBlocks } from "../../utils/markdownBlocks";
 import { buildDocx, buildExportBook, buildPdf, fileNameFor, markdownToText, pdfText } from "../../utils/download";
@@ -145,8 +145,8 @@ describe("portada y maquetación", () => {
   const layout = { ...DEFAULT_LAYOUT, pageSize: "6x9", font: "serif", justify: true, fontSize: 12 } as const;
 
   it("lee el tamaño de la imagen y rechaza lo que no es JPEG", () => {
-    expect(readCover(cover)).toMatchObject({ width: 2, height: 3 });
-    expect(() => readCover("data:image/jpeg;base64,AAAAAAAAAAAAAAAA")).toThrow(/Vuelve a subirla/);
+    expect(readJpeg(cover)).toMatchObject({ width: 2, height: 3 });
+    expect(() => readJpeg("data:image/jpeg;base64,AAAAAAAAAAAAAAAA")).toThrow(/Vuelve a subirla/);
   });
 
   it("PDF: portada primero, tamaño elegido y el índice apunta a las páginas correctas", () => {
@@ -170,10 +170,32 @@ describe("portada y maquetación", () => {
 
   it("EPUB: la portada se declara para la biblioteca del lector", () => {
     const files = unzipSync(buildEpub({ title: "T", sections: [{ heading: "Uno", markdown: "Hola" }] }, { cover }));
-    expect(files["OEBPS/cover.jpg"]).toEqual(readCover(cover).bytes);
+    expect(files["OEBPS/cover.jpg"]).toEqual(readJpeg(cover).bytes);
     const opf = strFromU8(files["OEBPS/content.opf"]);
     expect(opf).toContain('properties="cover-image"');
     expect(opf).toContain('<spine toc="ncx"><itemref idref="cover"/>');
+  });
+
+  it("las imágenes van al empezar su sección, con su pie, en los tres formatos", async () => {
+    const images = [{ id: "a", section: "chap-1", caption: "El <faro>", image: cover }];
+    const withImages = buildExportBook(book(), { images });
+    expect(withImages.sections.filter((x) => x.images).map((x) => x.heading)).toEqual([expect.stringMatching(/^Capítulo 1/)]);
+    expect(buildPdf(withImages).output()).toContain("/DCTDecode");
+    const xml = strFromU8(unzipSync(new Uint8Array(await Packer.toBuffer(buildDocx(withImages))))["word/document.xml"]);
+    expect(xml).toContain("El &lt;faro&gt;");
+    expect(xml).toContain("<w:drawing>");
+    // Con altura de línea fija, Word recorta la imagen a una franja.
+    const picture = xml.split("<w:p>").find((x) => x.includes("<w:drawing>"))!;
+    expect(picture).toContain('w:lineRule="auto"');
+    const files = unzipSync(buildEpub(withImages));
+    expect(files["OEBPS/img1.jpg"]).toEqual(readJpeg(cover).bytes);
+    expect(Object.entries(files).some(([k, v]) => k.endsWith(".xhtml") && strFromU8(v).includes("<figcaption>El &lt;faro&gt;</figcaption>"))).toBe(true);
+    expect(strFromU8(files["OEBPS/content.opf"])).toContain('href="img1.jpg"');
+  });
+
+  it("al crear el libro, una imagen de un capítulo inexistente pasa al último", () => {
+    const at = (section: string) => ({ id: section, section, caption: "", image: cover });
+    expect(fitImagesToChapters([at("intro"), at("chap-3"), at("chap-30")], 12).map((i) => i.section)).toEqual(["intro", "chap-3", "chap-12"]);
   });
 
   it("un ajuste guardado que ya no existe vuelve al valor por defecto", () => {

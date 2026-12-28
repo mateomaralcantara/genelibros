@@ -1,4 +1,4 @@
-import { expect, expectAccessible, test } from "./backend";
+import { expect, expectAccessible, openMenu, test } from "./backend";
 
 const noOverflow = async (page: import("@playwright/test").Page) =>
   expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
@@ -28,6 +28,7 @@ test("en el móvil la ventana de portada cabe en la pantalla", async ({ page, ba
   backend.withPaidAccount().withBook();
   await backend.signIn(page);
   await page.getByRole("button", { name: "Menú" }).click();
+  await openMenu(page, "Portada");
   await page.getByRole("button", { name: "Crear portada" }).click();
   const box = (await page.getByRole("dialog", { name: "Crear portada" }).boundingBox())!;
   expect(box.width).toBe(page.viewportSize()!.width);

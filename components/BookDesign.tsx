@@ -1,21 +1,36 @@
-// Portada (crear o subir) y maquetación del libro activo.
+// Portada, imágenes y maquetación, en menús desplegables. Trabaja sobre el
+// libro abierto o, si no hay ninguno, sobre el borrador del libro nuevo.
 
 import React, { lazy, Suspense, useEffect, useState } from "react";
-import { getDesign } from "../src/data/designRepo";
-import type { BookDesign as Design } from "../src/lib/bookDesign";
+import { getDesign, getImages, saveDesign, saveImages } from "../src/data/designRepo";
+import { DEFAULT_LAYOUT, PAGE_SIZES, type BookDesign as Design, type DraftDesign } from "../src/lib/bookDesign";
+import SideMenu from "./SideMenu";
 
 const BookDesignDialogs = lazy(() => import("./BookDesignDialogs"));
-export type DesignDialog = "create" | "upload" | "layout";
+export type DesignDialog = "create" | "upload" | "images" | "layout";
+export type SectionOption = { value: string; label: string };
 
-const heading = "mb-2 px-2 text-[10px] font-black uppercase tracking-widest text-slate-400";
-const option = "w-full rounded-xl bg-slate-800 px-3 py-2 text-xs font-bold text-slate-100 transition-colors hover:bg-slate-700 disabled:cursor-not-allowed disabled:opacity-50";
+const option = "w-full rounded-lg bg-slate-800 px-3 py-2 text-xs font-bold text-slate-100 transition-colors hover:bg-slate-700 disabled:cursor-not-allowed disabled:opacity-50";
 
-const BookDesign: React.FC<{ projectId: string | null; title: string }> = ({ projectId, title }) => {
+type Props = {
+  projectId: string | null;
+  title: string;
+  sections: SectionOption[];
+  draft: DraftDesign;
+  onDraft: (patch: Partial<DraftDesign>) => void;
+  /** Avisa de que cambiaron las imágenes guardadas del libro. */
+  onImagesSaved?: () => void;
+  /** Prefijo para recordar los menús abiertos por separado en cada sitio. */
+  menuId: string;
+  className?: string;
+};
+
+const BookDesign: React.FC<Props> = ({ projectId, title, sections, draft, onDraft, onImagesSaved, menuId, className = "space-y-2" }) => {
   const [loaded, setLoaded] = useState<{ id: string; design: Design } | null>(null);
   const [failed, setFailed] = useState<string | null>(null);
   const [open, setOpen] = useState<DesignDialog | null>(null);
   const [attempt, setAttempt] = useState(0);
-  const design = loaded && loaded.id === projectId ? loaded.design : null;
+  const design = !projectId ? draft : loaded?.id === projectId ? loaded.design : null;
 
   useEffect(() => {
     setOpen(null);
@@ -30,38 +45,56 @@ const BookDesign: React.FC<{ projectId: string | null; title: string }> = ({ pro
     };
   }, [projectId, attempt]);
 
+  const saveCoverOrLayout = async (patch: Partial<Design>) => {
+    if (!projectId) onDraft(patch);
+    else {
+      await saveDesign(projectId, patch);
+      setLoaded((prev) => (prev?.id === projectId ? { id: projectId, design: { ...prev.design, ...patch } } : prev));
+    }
+    setOpen(null);
+  };
+
+  const button = (kind: DesignDialog, text: string) => (
+    <button type="button" disabled={!design} onClick={() => setOpen(kind)} className={option}>{text}</button>
+  );
+
   return (
-    <div className="space-y-4">
-      <section aria-label="Portada">
-        <h3 className={heading}>Portada</h3>
+    <div className={className}>
+      <SideMenu id={`${menuId}:cover`} title="Portada" note={design?.cover ? "Lista" : undefined}>
         <div className="flex items-start gap-3">
           {design?.cover && <img src={design.cover} alt="Portada actual" className="w-14 shrink-0 rounded border border-slate-700" />}
           <div className="min-w-0 flex-1 space-y-2">
-            <button type="button" disabled={!design} onClick={() => setOpen("create")} className={option}>Crear portada</button>
-            <button type="button" disabled={!design} onClick={() => setOpen("upload")} className={option}>Subir portada</button>
+            {button("create", "Crear portada")}
+            {button("upload", "Subir portada")}
           </div>
         </div>
-      </section>
-      <section aria-label="Maquetación">
-        <h3 className={heading}>Maquetación</h3>
-        <button type="button" disabled={!design} onClick={() => setOpen("layout")} className={option}>Ajustar maquetación</button>
-      </section>
-      {!projectId && <p className="px-2 text-xs text-slate-400">Abre o crea un libro para usarlas.</p>}
+      </SideMenu>
+      <SideMenu id={`${menuId}:images`} title="Imágenes" note={!projectId && draft.images.length ? String(draft.images.length) : undefined}>
+        {button("images", "Elegir imágenes")}
+      </SideMenu>
+      <SideMenu id={`${menuId}:layout`} title="Maquetación" note={design && design.layout !== DEFAULT_LAYOUT ? PAGE_SIZES[design.layout.pageSize].label.split(" (")[0] : undefined}>
+        {button("layout", "Ajustar maquetación")}
+      </SideMenu>
       {failed && (
         <p role="alert" className="px-2 text-xs text-red-300">
           {failed} <button type="button" className="underline" onClick={() => setAttempt((n) => n + 1)}>Reintentar</button>
         </p>
       )}
-      {open && design && projectId && (
+      {open && design && (
         <Suspense fallback={null}>
           <BookDesignDialogs
             kind={open}
-            projectId={projectId}
             title={title}
             design={design}
+            sections={sections}
+            loadImages={() => (projectId ? getImages(projectId) : Promise.resolve(draft.images))}
             onClose={() => setOpen(null)}
-            onSaved={(patch) => {
-              setLoaded({ id: projectId, design: { ...design, ...patch } });
+            onSave={saveCoverOrLayout}
+            onSaveImages={async (before, after) => {
+              if (projectId) {
+                await saveImages(projectId, before, after);
+                onImagesSaved?.();
+              } else onDraft({ images: after });
               setOpen(null);
             }}
           />
