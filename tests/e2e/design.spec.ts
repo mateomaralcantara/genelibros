@@ -58,7 +58,8 @@ test("un libro nuevo nace con la portada, las imágenes y la maquetación elegid
   await page.getByRole("button", { name: "Guardar imágenes" }).click();
 
   await options.getByRole("button", { name: /^Maquetación/ }).click();
-  await options.getByRole("button", { name: "Ajustar maquetación" }).click();
+  await options.getByRole("button", { name: "Plantillas y ajustes" }).click();
+  await page.getByRole("tab", { name: "Página" }).click();
   await page.getByLabel("Tamaño de página").selectOption("a5");
   await page.getByRole("button", { name: "Guardar maquetación" }).click();
   await expectAccessible(page);
@@ -121,18 +122,36 @@ test("crear portada, maquetar y descargar con ambas", async ({ page, backend }) 
   await create.getByRole("button", { name: "Guardar portada" }).click();
   await expect(page.getByAltText("Portada actual")).toBeVisible();
 
-  await page.getByRole("button", { name: "Ajustar maquetación" }).click();
+  await page.getByRole("button", { name: "Plantillas y ajustes" }).click();
   const layout = page.getByRole("dialog", { name: "Maquetación" });
-  await layout.getByLabel("Tamaño de página").selectOption("6x9");
-  await layout.getByLabel(/^Letra/).selectOption("serif");
-  await layout.getByLabel("Justificar el texto").check();
-  await layout.getByLabel("Incluir la propuesta editorial").uncheck();
+  await expect(layout.getByRole("listitem")).toHaveCount(20);
+  await layout.getByLabel("Ver plantillas de").selectOption("6x9");
+  await layout.getByRole("button", { name: /^Fantasía épica/ }).click();
+  await expect(layout.getByText("Plantilla: Fantasía épica")).toBeVisible();
   await expectAccessible(page);
+  const shot = async (name: string) => {
+    if (process.env.E2E_SAVE) await page.screenshot({ path: `${process.env.E2E_SAVE}/maq-${name}.png` });
+  };
+  await shot("plantillas");
+  for (const tab of ["Página", "Letra y texto", "Capítulos", "Numeración", "Índice", "Datos del libro"]) {
+    await layout.getByRole("tab", { name: tab }).click();
+    if (tab === "Página") {
+      await layout.getByLabel("Margen interior (lomo) (pulg.)").fill("0.9");
+      await expect(layout.getByText(/Caja de texto: 4,5 × 7,4 pulg/)).toBeVisible();
+    }
+    if (tab === "Letra y texto") await layout.getByLabel("Letra del texto").selectOption("crimson");
+    if (tab === "Numeración") await layout.getByLabel("Estilo del número").selectOption("total");
+    if (tab === "Índice") await layout.getByLabel("Estilo del índice").selectOption("modern");
+    if (tab === "Datos del libro") await layout.getByLabel("Autor").fill("Ana Pérez");
+    await expectAccessible(page);
+    await shot(tab.replace(/\W/g, "_"));
+  }
+  await expect(layout.getByText("(modificada)")).toBeVisible();
   await layout.getByRole("button", { name: "Guardar maquetación" }).click();
   await expect(layout).toBeHidden();
 
   expect(backend.db.project_design).toHaveLength(1);
-  expect(backend.db.project_design[0]).toMatchObject({ project_id: PROJECT, layout: { pageSize: "6x9", font: "serif", justify: true, proposal: false } });
+  expect(backend.db.project_design[0]).toMatchObject({ project_id: PROJECT, layout: { template: "fantasia", pageSize: "6x9", bodyFont: "crimson", marginInside: 0.9, numberFormat: "total", tocStyle: "modern", author: "Ana Pérez", proposal: false } });
   expect(backend.db.project_design[0].cover).toMatch(/^data:image\/jpeg;base64,/);
 
   await page.getByRole("button", { name: "Documento Maestro" }).click();
@@ -146,7 +165,10 @@ test("crear portada, maquetar y descargar con ambas", async ({ page, backend }) 
   const pdf = (await get("PDF")).toString("latin1");
   expect(pdf).toContain("/MediaBox [0 0 432. 648.]");
   expect(pdf).toContain("/DCTDecode");
-  expect(Object.keys(unzipSync(await get("Word"))).some((f) => f.startsWith("word/media/"))).toBe(true);
+  expect(pdf).toContain("/FontFile2"); // la letra elegida va incrustada
+  const word = Object.keys(unzipSync(await get("Word")));
+  expect(word.some((f) => f.startsWith("word/media/"))).toBe(true);
+  expect(word.some((f) => f.endsWith(".odttf"))).toBe(true);
   expect(unzipSync(await get("EPUB"))["OEBPS/cover.jpg"].length).toBeGreaterThan(10_000);
 
   // Sigue ahí al volver a entrar, y se puede quitar.

@@ -35,3 +35,17 @@ test("en el móvil la ventana de portada cabe en la pantalla", async ({ page, ba
   await noOverflow(page);
   await expectAccessible(page);
 });
+
+test("en el móvil la ventana de maquetación cabe en la pantalla", async ({ page, backend }) => {
+  backend.withPaidAccount().withBook();
+  await backend.signIn(page);
+  await page.getByRole("button", { name: "Menú" }).click();
+  await openMenu(page, "Maquetación");
+  await page.getByRole("button", { name: "Plantillas y ajustes" }).click();
+  const dialog = page.getByRole("dialog", { name: "Maquetación" });
+  await dialog.getByRole("button", { name: /^Novela clásica/ }).click();
+  await dialog.getByRole("tab", { name: "Numeración" }).click();
+  if (process.env.E2E_SAVE) await page.screenshot({ path: `${process.env.E2E_SAVE}/maq-movil.png` });
+  expect(await dialog.evaluate((el) => [...el.querySelectorAll("*")].every((x) => x.getBoundingClientRect().right <= innerWidth + 1))).toBe(true);
+  await expectAccessible(page);
+});

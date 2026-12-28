@@ -82,8 +82,10 @@ test("el lector da formato a los títulos y A+ agranda la letra", async ({ page,
   await page.getByRole("button", { name: "Documento Maestro" }).click();
   const size = (sel: string) => page.locator(`.book-content ${sel}`).first().evaluate((el) => parseFloat(getComputedStyle(el).fontSize));
   await expect(page.locator(".book-content p").first()).toBeVisible();
-  const text = await size("p");
-  expect(await size("h1")).toBeGreaterThan(text);
+  // El lector puede redibujarse al cargar: un elemento ya retirado mide NaN.
+  let text = NaN;
+  await expect.poll(async () => (text = await size("p"))).toBeGreaterThan(0);
+  await expect.poll(() => size("h1")).toBeGreaterThan(text);
   await page.getByRole("button", { name: "A+" }).click();
   await expect.poll(() => size("p")).toBeGreaterThan(text);
 });
