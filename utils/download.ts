@@ -3,8 +3,10 @@
 // (import() dinámico desde BookViewer).
 
 import { jsPDF } from 'jspdf';
-import { AlignmentType, Document, Footer, HeadingLevel, Packer, PageNumber, Paragraph, TextRun } from 'docx';
+import { AlignmentType, Document, Footer, HeadingLevel, HorizontalPositionRelativeFrom, ImageRun, Packer, PageNumber, Paragraph, TextRun, VerticalPositionRelativeFrom } from 'docx';
 import type { Project } from '../types';
+import { DEFAULT_LAYOUT, FONTS, MARGINS, PAGE_SIZES, type BookDesign } from '../src/lib/bookDesign';
+import { readCover } from './cover';
 import { buildExportBook, fileNameFor, triggerDownload, type ExportBook } from './exportBook';
 import { parseBlocks, plain, type Run } from './markdownBlocks';
 
@@ -36,54 +38,68 @@ export function pdfText(text: string): string {
 }
 
 const TOC_LINE = 22;
+const PLAIN: BookDesign = { cover: null, layout: DEFAULT_LAYOUT };
 
-/** PDF A4 con texto real: portada, índice con enlaces, marcadores y número de página. */
-export function buildPdf(book: ExportBook): jsPDF {
-  const pdf = new jsPDF({ orientation: 'p', unit: 'pt', format: 'a4', compress: true });
+/** PDF con texto real: portada, índice con enlaces, marcadores y número de página. */
+export function buildPdf(book: ExportBook, { cover, layout }: BookDesign = PLAIN): jsPDF {
+  const { width: pageW, height: pageH } = PAGE_SIZES[layout.pageSize];
+  const font = FONTS[layout.font].pdf;
+  const base = layout.fontSize;
+  const margin = Math.round(pageW * MARGINS[layout.margins].ratio);
+  const size = (pt: number) => (pt * base) / 11;
+  const addPage = () => pdf.addPage([pageW, pageH], 'p');
+  // La página de la portada toma la proporción de la imagen: ni recortes ni franjas.
+  const image = cover ? readCover(cover) : null;
+  const coverH = image ? (pageW * image.height) / image.width : pageH;
+  const pdf = new jsPDF({ orientation: coverH < pageW ? 'l' : 'p', unit: 'pt', format: [pageW, coverH], compress: true });
   pdf.setProperties({ title: book.title });
   pdf.setLanguage((book.lang ?? 'es') as 'es');
-  const pageW = pdf.internal.pageSize.getWidth();
-  const pageH = pdf.internal.pageSize.getHeight();
-  const margin = 64;
   let y = margin;
 
   type Style = 'normal' | 'bold' | 'italic';
-  const write = (text: string, size: number, style: Style, gapAfter: number, indent = 0, marker = '') => {
-    pdf.setFont('helvetica', style);
+  const write = (text: string, size: number, style: Style, gapAfter: number, indent = 0, marker = '', justify = false) => {
+    pdf.setFont(font, style);
     pdf.setFontSize(size);
-    const lineH = size * 1.4;
+    const lineH = size * layout.lineHeight;
     const lines = pdf.splitTextToSize(pdfText(text), pageW - margin * 2 - indent) as string[];
     lines.forEach((line, i) => {
       if (y + lineH > pageH - margin) {
-        pdf.addPage();
+        addPage();
         y = margin;
       }
       if (i === 0 && marker) pdf.text(pdfText(marker), margin + indent - 16, y + size);
-      pdf.text(line, margin + indent, y + size);
+      // La segunda línea vacía hace que jsPDF no trate esta como la última del párrafo.
+      if (justify && i < lines.length - 1) pdf.text([line.trimEnd(), ''], margin + indent, y + size, { align: 'justify', maxWidth: pageW - margin * 2 - indent });
+      else pdf.text(line, margin + indent, y + size);
       y += lineH;
     });
     y += gapAfter;
   };
 
-  // Portada
+  if (image) {
+    pdf.addImage(image.bytes, 'JPEG', 0, 0, pageW, coverH);
+    addPage();
+  }
+  // Página de título
+  const titlePage = pdf.getNumberOfPages();
   y = pageH / 3;
-  write(book.title, 26, 'bold', 0);
+  write(book.title, size(26), 'bold', 0);
 
   // Índice: se reservan las páginas y se rellena al conocer los números.
   const titled = book.sections.filter((s) => s.heading);
   const perPage = Math.floor((pageH - margin * 2 - 40) / TOC_LINE);
   const tocPages = titled.length > 1 ? Math.ceil(titled.length / perPage) : 0;
-  for (let i = 0; i < tocPages; i += 1) pdf.addPage();
+  for (let i = 0; i < tocPages; i += 1) addPage();
   const entries: Array<{ title: string; page: number }> = [];
 
   for (const section of book.sections) {
-    pdf.addPage();
+    addPage();
     y = margin;
     if (section.heading) {
       const pageNumber = pdf.getNumberOfPages();
       entries.push({ title: section.heading, page: pageNumber });
       pdf.outline.add(null, section.heading, { pageNumber });
-      write(section.heading, 18, 'bold', 14);
+      write(section.heading, size(18), 'bold', 14);
     }
     for (const block of parseBlocks(section.markdown)) {
       if (block.type === 'rule') {
@@ -93,26 +109,26 @@ export function buildPdf(book: ExportBook): jsPDF {
       const text = plain(block.runs).trim();
       if (!text) continue;
       if (block.type === 'heading') {
-        const size = block.level <= 2 ? 14 : 12;
+        const h = size(block.level <= 2 ? 14 : 12);
         y += 6;
         // Un subtítulo nunca queda solo al pie de la página.
-        if (y + size * 1.4 + 40 > pageH - margin) {
-          pdf.addPage();
+        if (y + h * layout.lineHeight + 40 > pageH - margin) {
+          addPage();
           y = margin;
         }
-        write(text, size, 'bold', 6);
-      } else if (block.type === 'item') write(text, 11, 'normal', 4, 18 + block.depth * 16, block.marker);
-      else if (block.type === 'quote') write(text, 11, 'italic', 8, 24);
-      else write(text, 11, block.runs.every((r) => r.bold || !r.text.trim()) ? 'bold' : 'normal', 8);
+        write(text, h, 'bold', 6);
+      } else if (block.type === 'item') write(text, base, 'normal', 4, 18 + block.depth * 16, block.marker, layout.justify);
+      else if (block.type === 'quote') write(text, base, 'italic', 8, 24, '', layout.justify);
+      else write(text, base, block.runs.every((r) => r.bold || !r.text.trim()) ? 'bold' : 'normal', 8, 0, '', layout.justify);
     }
   }
 
   for (let i = 0; i < tocPages; i += 1) {
-    pdf.setPage(2 + i);
+    pdf.setPage(titlePage + 1 + i);
     y = margin;
-    if (i === 0) write('Índice', 18, 'bold', 0);
+    if (i === 0) write('Índice', size(18), 'bold', 0);
     y = margin + 40;
-    pdf.setFont('helvetica', 'normal');
+    pdf.setFont(font, 'normal');
     pdf.setFontSize(11);
     for (const entry of entries.slice(i * perPage, (i + 1) * perPage)) {
       const lines = pdf.splitTextToSize(pdfText(entry.title), pageW - margin * 2 - 50) as string[];
@@ -122,9 +138,9 @@ export function buildPdf(book: ExportBook): jsPDF {
     }
   }
 
-  pdf.setFont('helvetica', 'normal');
+  pdf.setFont(font, 'normal');
   pdf.setFontSize(9);
-  for (let n = 2; n <= pdf.getNumberOfPages(); n += 1) {
+  for (let n = titlePage + 1; n <= pdf.getNumberOfPages(); n += 1) {
     pdf.setPage(n);
     pdf.text(String(n), pageW / 2, pageH - margin / 2, { align: 'center' });
   }
@@ -136,9 +152,9 @@ function requireContent(book: ExportBook): ExportBook {
   return book;
 }
 
-export const generatePdf = async (project: Project): Promise<void> => {
-  const book = requireContent(buildExportBook(project));
-  buildPdf(book).save(fileNameFor(book.title, 'pdf'));
+export const generatePdf = async (project: Project, design: BookDesign = PLAIN): Promise<void> => {
+  const book = requireContent(buildExportBook(project, { proposal: design.layout.proposal }));
+  buildPdf(book, design).save(fileNameFor(book.title, 'pdf'));
 };
 
 /* ----------------------------------------------------------------- Word -- */
@@ -146,7 +162,15 @@ export const generatePdf = async (project: Project): Promise<void> => {
 const textRuns = (runs: Run[]) => runs.map((r) => new TextRun({ text: r.text, bold: r.bold, italics: r.italic }));
 const SUBHEADING = [HeadingLevel.HEADING_2, HeadingLevel.HEADING_2, HeadingLevel.HEADING_3, HeadingLevel.HEADING_4, HeadingLevel.HEADING_5, HeadingLevel.HEADING_6];
 
-export function buildDocx(book: ExportBook): Document {
+export function buildDocx(book: ExportBook, { cover, layout }: BookDesign = PLAIN): Document {
+  const twips = (pt: number) => Math.round(pt * 20);
+  const { width, height } = PAGE_SIZES[layout.pageSize];
+  const margin = twips(width * MARGINS[layout.margins].ratio);
+  const page = { size: { width: twips(width), height: twips(height) }, margin: { top: margin, bottom: margin, left: margin, right: margin } };
+  const image = cover ? readCover(cover) : null;
+  const coverH = image ? (width * image.height) / image.width : 0;
+  const px = (pt: number) => Math.round((pt * 96) / 72);
+  const alignment = layout.justify ? AlignmentType.JUSTIFIED : undefined;
   const children: Paragraph[] = [
     new Paragraph({
       children: [new TextRun({ text: book.title, bold: true, size: 48 })],
@@ -173,18 +197,43 @@ export function buildDocx(book: ExportBook): Document {
         const indent = { left: 360 * (block.depth + 1), hanging: 280 };
         children.push(
           block.marker === '•'
-            ? new Paragraph({ children: textRuns(block.runs), bullet: { level: block.depth }, spacing: { after: 80 } })
-            : new Paragraph({ children: [new TextRun(`${block.marker} `), ...textRuns(block.runs)], indent, spacing: { after: 80 } })
+            ? new Paragraph({ children: textRuns(block.runs), alignment, bullet: { level: block.depth }, spacing: { after: 80 } })
+            : new Paragraph({ children: [new TextRun(`${block.marker} `), ...textRuns(block.runs)], alignment, indent, spacing: { after: 80 } })
         );
-      } else children.push(new Paragraph({ children: textRuns(block.runs), indent: block.type === 'quote' ? { left: 560 } : undefined, spacing: { after: 160 } }));
+      } else children.push(new Paragraph({ children: textRuns(block.runs), alignment, indent: block.type === 'quote' ? { left: 560 } : undefined, spacing: { after: 160 } }));
     }
   }
 
   return new Document({
     title: book.title,
+    styles: { default: { ...Object.fromEntries([1, 2, 3, 4, 5, 6].map((n) => [`heading${n}`, { run: { color: '000000' } }])), document: { run: { font: FONTS[layout.font].word, size: layout.fontSize * 2 }, paragraph: { spacing: { line: Math.round(layout.lineHeight * 200) } } } } },
     sections: [
+      // Portada a sangre, con la proporción de la imagen.
+      ...(image
+        ? [
+            {
+              properties: { page: { size: { width: twips(width), height: twips(coverH) }, margin: { top: 0, bottom: 0, left: 0, right: 0, header: 0, footer: 0 } } },
+              children: [
+                new Paragraph({
+                  children: [
+                    new ImageRun({
+                      type: 'jpg',
+                      data: image.bytes,
+                      transformation: { width: px(width), height: px(coverH) },
+                      altText: { name: 'Portada', title: 'Portada', description: `Portada de ${book.title}` },
+                      floating: {
+                        horizontalPosition: { relative: HorizontalPositionRelativeFrom.PAGE, offset: 0 },
+                        verticalPosition: { relative: VerticalPositionRelativeFrom.PAGE, offset: 0 },
+                      },
+                    }),
+                  ],
+                }),
+              ],
+            },
+          ]
+        : []),
       {
-        properties: { titlePage: true },
+        properties: { titlePage: true, page },
         footers: {
           default: new Footer({ children: [new Paragraph({ alignment: AlignmentType.CENTER, children: [new TextRun({ children: [PageNumber.CURRENT] })] })] }),
           first: new Footer({ children: [new Paragraph('')] }),
@@ -195,17 +244,17 @@ export function buildDocx(book: ExportBook): Document {
   });
 }
 
-export const generateDocx = async (project: Project): Promise<void> => {
-  const book = requireContent(buildExportBook(project));
-  triggerDownload(await Packer.toBlob(buildDocx(book)), fileNameFor(book.title, 'docx'));
+export const generateDocx = async (project: Project, design: BookDesign = PLAIN): Promise<void> => {
+  const book = requireContent(buildExportBook(project, { proposal: design.layout.proposal }));
+  triggerDownload(await Packer.toBlob(buildDocx(book, design)), fileNameFor(book.title, 'docx'));
 };
 
 /* ----------------------------------------------------------------- EPUB -- */
 
 /** Libro para lectores: sin la propuesta editorial, que es material interno. */
-export const generateEpub = async (project: Project): Promise<void> => {
+export const generateEpub = async (project: Project, design: BookDesign = PLAIN): Promise<void> => {
   const full = buildExportBook(project, { proposal: false });
   const book = requireContent(full);
   const { buildEpub } = await import('./epub');
-  triggerDownload(new Blob([buildEpub(book) as BlobPart], { type: 'application/epub+zip' }), fileNameFor(book.title, 'epub'));
+  triggerDownload(new Blob([buildEpub(book, { cover: design.cover }) as BlobPart], { type: 'application/epub+zip' }), fileNameFor(book.title, 'epub'));
 };
