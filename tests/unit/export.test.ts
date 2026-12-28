@@ -104,7 +104,7 @@ describe("Markdown → bloques", () => {
 
   it("no repite el título del capítulo si el texto ya empieza por él", () => {
     const b = buildExportBook(book({ chapters: [{ chapter_number: 1, title: "El inicio", text: "# Capítulo 1: El inicio\n\nHola" }] }));
-    expect(b.sections.at(-1)).toEqual({ heading: "Capítulo 1: El inicio", markdown: "Hola" });
+    expect(b.sections.at(-1)).toMatchObject({ heading: "Capítulo 1: El inicio", markdown: "Hola" });
   });
 });
 
@@ -142,7 +142,7 @@ describe("EPUB", () => {
 describe("portada y maquetación", () => {
   // JPEG mínimo de 2 × 3 px: solo se lee la cabecera.
   const cover = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/wAALCAADAAIBAREA/9k=";
-  const layout = { ...DEFAULT_LAYOUT, pageSize: "6x9", font: "serif", justify: true, fontSize: 12 } as const;
+  const layout = { ...DEFAULT_LAYOUT, pageSize: "6x9", bodyFont: "serif", headingFont: "serif", justify: true, fontSize: 12 } as const;
 
   it("lee el tamaño de la imagen y rechaza lo que no es JPEG", () => {
     expect(readJpeg(cover)).toMatchObject({ width: 2, height: 3 });
@@ -199,7 +199,10 @@ describe("portada y maquetación", () => {
   });
 
   it("un ajuste guardado que ya no existe vuelve al valor por defecto", () => {
-    expect(normalizeLayout({ pageSize: "toString", fontSize: 99, justify: true })).toEqual({ ...DEFAULT_LAYOUT, justify: true });
+    expect(normalizeLayout({ pageSize: "toString", bodyFont: "cinzel", tocStyle: 3, fontSize: NaN, justify: true })).toEqual({ ...DEFAULT_LAYOUT, justify: true });
+    expect(normalizeLayout({ fontSize: 99, marginInside: 0 })).toMatchObject({ fontSize: 20, marginInside: 0.375 });
+    // Guardado con la primera versión: una sola letra y márgenes por nombre.
+    expect(normalizeLayout({ pageSize: "6x9", font: "serif", margins: "wide" })).toMatchObject({ bodyFont: "serif", headingFont: "serif", marginInside: 0.84, marginTop: 0.84 });
     expect(normalizeLayout(null)).toEqual(DEFAULT_LAYOUT);
   });
 

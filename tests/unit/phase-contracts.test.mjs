@@ -61,9 +61,9 @@ test("EXPORT: el servidor valida formato y proyecto; el cliente genera PDF y Wor
   assert.match(api, /EXPORT_FORMATS = \["pdf", "docx", "epub"\]/);
   assert.match(api, /project_id requerido/);
   assert.match(api, /Formato inválido/);
-  const dl = lf("utils/download.ts");
-  assert.match(dl, /jsPDF/);
-  assert.match(dl, /Packer/);
+  assert.match(lf("utils/download.ts"), /buildPdf\(book[\s\S]+Packer\.toBlob\(buildDocx\(book/);
+  assert.match(lf("utils/pdfBook.ts"), /new jsPDF/);
+  assert.match(lf("utils/wordBook.ts"), /new Document/);
 });
 
 test("Inyección: PROMPT_INTAKE y OUTLINE entran al composer en la propuesta; REFINERY en la refinería", () => {

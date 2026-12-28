@@ -2,10 +2,11 @@
 
 import React, { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { FONTS, FONT_SIZES, LINE_HEIGHTS, MARGINS, MAX_IMAGES, PAGE_SIZES, type BookDesign, type BookImage, type BookLayout } from "../src/lib/bookDesign";
+import { MAX_IMAGES, type BookDesign, type BookImage } from "../src/lib/bookDesign";
 import { useDialog } from "../src/hooks/useDialog";
 import { canvasToCover, COVER_LIMITS, drawCover, IMAGE_LIMITS, imageFileToJpeg, PALETTES, TEMPLATES, type CoverOptions } from "../utils/cover";
 import type { DesignDialog, SectionOption } from "./BookDesign";
+import LayoutEditor from "./LayoutEditor";
 
 type Props = {
   kind: DesignDialog;
@@ -44,14 +45,14 @@ const BookDesignDialogs: React.FC<Props> = ({ kind, title, design, sections, loa
   // Fuera del menú lateral: en el móvil su contenedor limitaría la ventana.
   return createPortal(
     <div ref={ref} role="dialog" aria-modal="true" aria-label={TITLES[kind]} className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-3">
-      <div className="max-h-[94vh] w-full max-w-3xl overflow-y-auto rounded-2xl border border-slate-700 bg-slate-900 p-5 text-slate-100 shadow-2xl">
+      <div className={`max-h-[94vh] w-full overflow-y-auto rounded-2xl border border-slate-700 bg-slate-900 p-5 text-slate-100 shadow-2xl ${kind === "layout" ? "max-w-6xl" : "max-w-3xl"}`}>
         <div className="flex items-start justify-between gap-4">
           <h2 className="text-xl font-black text-white">{TITLES[kind]}</h2>
           <button type="button" onClick={onClose} aria-label="Cerrar" className="text-2xl leading-none text-slate-400 hover:text-white">×</button>
         </div>
         {kind === "create" && <CreateCover {...body} />}
         {kind === "upload" && <UploadCover {...body} />}
-        {kind === "layout" && <Layout {...body} />}
+        {kind === "layout" && <LayoutEditor title={title} initial={design.layout} busy={busy} onSave={(layout) => body.save(() => ({ layout }))} />}
         {kind === "images" && <Images sections={sections} load={loadImages} busy={busy} setError={setError} save={(before, after) => run(() => onSaveImages(before, after))} />}
         {error && <p role="alert" className="mt-3 text-sm text-red-300">{error}</p>}
       </div>
@@ -263,72 +264,6 @@ const Images: React.FC<{
       </ul>
       <button type="button" disabled={busy || reading} className={primary} onClick={() => void save(before, items)}>{busy ? "Guardando…" : "Guardar imágenes"}</button>
     </div>
-  );
-};
-
-const SAMPLE = "Había en aquella casa un silencio antiguo, de los que se heredan con los muebles. Nadie lo nombraba, pero todos caminaban a su alrededor con cuidado, como si pudiera romperse.";
-
-const Layout: React.FC<BodyProps> = ({ design, busy, save }) => {
-  const [l, setL] = useState<BookLayout>(design.layout);
-  const set = (patch: Partial<BookLayout>) => setL((prev) => ({ ...prev, ...patch }));
-  const page = PAGE_SIZES[l.pageSize];
-  const zoom = 240 / page.width;
-  const select = <K extends "pageSize" | "font" | "margins">(key: K, name: string, options: Record<string, { label: string }>) => (
-    <label className={label}>
-      {name}
-      <select className={field} value={l[key]} onChange={(e) => set({ [key]: e.target.value } as Partial<BookLayout>)}>
-        {Object.entries(options).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}
-      </select>
-    </label>
-  );
-  return (
-    <form
-      className="mt-4 grid gap-5 sm:grid-cols-[1fr_240px]"
-      onSubmit={(e) => {
-        e.preventDefault();
-        void save(() => ({ layout: l }));
-      }}
-    >
-      <div className="space-y-3">
-        {select("pageSize", "Tamaño de página", PAGE_SIZES)}
-        {select("font", "Letra", FONTS)}
-        <div className="grid grid-cols-2 gap-3">
-          <label className={label}>
-            Tamaño de letra
-            <select className={field} value={l.fontSize} onChange={(e) => set({ fontSize: Number(e.target.value) })}>
-              {FONT_SIZES.map((n) => <option key={n} value={n}>{n} pt</option>)}
-            </select>
-          </label>
-          <label className={label}>
-            Interlineado
-            <select className={field} value={l.lineHeight} onChange={(e) => set({ lineHeight: Number(e.target.value) })}>
-              {Object.entries(LINE_HEIGHTS).map(([n, name]) => <option key={n} value={n}>{name}</option>)}
-            </select>
-          </label>
-        </div>
-        {select("margins", "Márgenes", MARGINS)}
-        <label className="flex items-center gap-2 text-sm text-slate-200"><input type="checkbox" checked={l.justify} onChange={(e) => set({ justify: e.target.checked })} /> Justificar el texto</label>
-        <label className="flex items-center gap-2 text-sm text-slate-200"><input type="checkbox" checked={l.proposal} onChange={(e) => set({ proposal: e.target.checked })} /> Incluir la propuesta editorial</label>
-        <p className="text-xs text-slate-400">Se aplica al PDF y al Word. En EPUB, la letra y los márgenes los elige cada lector.</p>
-        <button type="submit" disabled={busy} className={primary}>{busy ? "Guardando…" : "Guardar maquetación"}</button>
-      </div>
-      <div
-        role="img"
-        aria-label="Vista previa de una página"
-        className="mx-auto w-[240px] self-start overflow-hidden bg-white text-black shadow-xl"
-        style={{
-          height: page.height * zoom,
-          padding: page.width * MARGINS[l.margins].ratio * zoom,
-          fontFamily: FONTS[l.font].css,
-          fontSize: l.fontSize * zoom,
-          lineHeight: l.lineHeight,
-          textAlign: l.justify ? "justify" : "left",
-        }}
-      >
-        <div style={{ fontSize: "1.64em", fontWeight: 700, marginBottom: "0.8em" }}>Capítulo 1</div>
-        {Array.from({ length: 16 }, (_, i) => <p key={i} style={{ marginBottom: "0.7em" }}>{SAMPLE}</p>)}
-      </div>
-    </form>
   );
 };
 

@@ -4,6 +4,7 @@
 import React, { lazy, Suspense, useEffect, useState } from "react";
 import { getDesign, getImages, saveDesign, saveImages } from "../src/data/designRepo";
 import { DEFAULT_LAYOUT, PAGE_SIZES, type BookDesign as Design, type DraftDesign } from "../src/lib/bookDesign";
+import { TEMPLATES } from "../src/lib/layoutTemplates";
 import SideMenu from "./SideMenu";
 
 const BookDesignDialogs = lazy(() => import("./BookDesignDialogs"));
@@ -72,8 +73,8 @@ const BookDesign: React.FC<Props> = ({ projectId, title, sections, draft, onDraf
       <SideMenu id={`${menuId}:images`} title="Imágenes" note={!projectId && draft.images.length ? String(draft.images.length) : undefined}>
         {button("images", "Elegir imágenes")}
       </SideMenu>
-      <SideMenu id={`${menuId}:layout`} title="Maquetación" note={design && design.layout !== DEFAULT_LAYOUT ? PAGE_SIZES[design.layout.pageSize].label.split(" (")[0] : undefined}>
-        {button("layout", "Ajustar maquetación")}
+      <SideMenu id={`${menuId}:layout`} title="Maquetación" note={design && design.layout !== DEFAULT_LAYOUT ? TEMPLATES.find((t) => t.id === design.layout.template)?.name ?? PAGE_SIZES[design.layout.pageSize].label.split(" (")[0] : undefined}>
+        {button("layout", "Plantillas y ajustes")}
       </SideMenu>
       {failed && (
         <p role="alert" className="px-2 text-xs text-red-300">

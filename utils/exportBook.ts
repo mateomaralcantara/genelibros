@@ -6,6 +6,9 @@ import type { BookImage } from '../src/lib/bookDesign';
 export type ExportSection = {
   /** Título de la sección ("Propuesta editorial", "Capítulo 3: ..."). Vacío = texto sin título. */
   heading: string;
+  /** Número y título propio, si es un capítulo. */
+  number?: number;
+  ownTitle?: string;
   /** Texto en Markdown. */
   markdown: string;
   /** Imágenes al empezar la sección. */
@@ -89,7 +92,7 @@ export function buildExportBook(project: Project, opts: { proposal?: boolean; im
     const n = Number(ch?.chapter_number) || 0;
     const chTitle = str(ch?.title).trim();
     const heading = n ? `Capítulo ${n}${chTitle && chTitle !== `Capítulo ${n}` ? `: ${chTitle}` : ''}` : chTitle;
-    sections.push({ heading, markdown: withoutRepeatedTitle(str(ch.text).trim(), [heading, chTitle]), ...imagesOf(`chap-${n}`) });
+    sections.push({ heading, markdown: withoutRepeatedTitle(str(ch.text).trim(), [heading, chTitle]), ...(n ? { number: n, ownTitle: chTitle === `Capítulo ${n}` ? '' : chTitle } : {}), ...imagesOf(`chap-${n}`) });
   }
 
   if (!sections.length) {
