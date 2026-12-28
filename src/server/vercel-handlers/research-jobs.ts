@@ -14,6 +14,7 @@ type VercelResponse = {
 import { createClient } from "@supabase/supabase-js";
 import crypto from "node:crypto";
 import { guardPaidRequest, respondGuardError } from "../request-guard.js";
+import { asCreditError } from "../credits.js";
 
 const SUPABASE_URL = process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL || "";
 const SUPABASE_ANON_KEY = process.env.SUPABASE_ANON_KEY || process.env.VITE_SUPABASE_ANON_KEY || "";
@@ -57,5 +58,5 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     const {data:job,error}=await admin.from("research_jobs").insert({user_id:user.id,project_id:projectId,chapter_number:chapterNumber,topic,objective,depth,max_sources:maxSources,manual_urls:manualUrls,idempotency_key:idempotencyKey,status:"QUEUED",progress:0,checkpoint:{step:"INIT",usage:{calls:0,inputTokens:0,outputTokens:0,totalTokens:0},warnings:[]}}).select("*").single(); if(error)throw error;
     return json(res,202,{ok:true,reused:false,job});
   } catch(error_: unknown){
-    const error = error_ as ErrorLike; return json(res,500,{error:error?.message||"Research jobs error."}); }
+    const error = asCreditError(error_) as ErrorLike; return json(res,Number(error?.statusCode)||500,{error:error?.message||"Research jobs error."}); }
 }

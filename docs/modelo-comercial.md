@@ -146,8 +146,34 @@ dónde enviar el comprobante) y guarda.
 
 ### Limitaciones actuales
 - Las suscripciones se cobran mes a mes como pago único (sin renovación automática todavía; fase 4).
-- Los créditos se acumulan en el monedero, pero la generación aún no los descuenta (fase 2).
+- Los reembolsos no se procesan solos: devuelve el dinero en PayPal y resta los créditos con `admin_adjust_credits`.
 - PayPal no admite DOP: los encargos editoriales en DOP se pagan por transferencia.
+
+## Consumo de créditos
+
+Migración: `supabase/migrations/20261122_credit_consumption.sql` · Servidor: `src/server/credits.ts`.
+
+| Operación | Fila del catálogo | Créditos iniciales |
+|---|---|---|
+| Índice / propuesta / introducción | `COST_OUTLINE` / `COST_PROPOSAL` / `COST_INTRODUCTION` | 10 cada una |
+| Capítulo (primera vez) | `COST_CHAPTER` | 25 |
+| Regenerar o mejorar un capítulo | `COST_REWRITE` | 20 |
+| Libro completo 24/7 | `COST_FULL_BOOK` | 150, menos el índice, la propuesta y la introducción ya pagados |
+| Investigación | `COST_RESEARCH` | 40 |
+| Auditoría / corrección del manuscrito | `COST_AUDIT_1K` / `COST_PROOFREAD_1K` | 1 / 3 por 1.000 palabras |
+| Consulta a un agente (OS4 en el navegador) | `COST_AGENT` | 1 |
+
+- **Tope por libro:** índice, propuesta, introducción y primera versión de los capítulos (hasta el 60) de un
+  proyecto nunca suman más que `COST_FULL_BOOK`. Por eso «Libro con un clic» alcanza para el libro entero.
+- **A quién se descuenta:** a quien compró o recibió créditos. El equipo y las cuentas aprobadas a mano sin
+  compras no consumen. Sumar créditos a una de esas cuentas hace que empiece a consumirlos.
+- **Caducidad:** los créditos de suscripción duran un mes (renovar antes suma otro mes al final); los de libro y
+  paquetes no caducan. Se gasta primero lo que antes caduca. Al agotarse, el cliente conserva sus libros
+  (leer, editar, exportar), pero no genera más.
+- **Fallos:** si no hay resultado, los créditos vuelven solos. En trabajos largos, al fracasar (`DEAD_LETTER`)
+  o al cancelar antes de que empiecen; reanudar un trabajo devuelto lo cobra de nuevo.
+- **Trabajos largos:** los cobra un trigger al insertarlos en la cola, así que ninguna vía encola sin pagar.
+- **Soporte:** `select admin_adjust_credits('<user_id>', 50, 'Compensación');` (negativo para restar).
 
 ## Plan gratis
 

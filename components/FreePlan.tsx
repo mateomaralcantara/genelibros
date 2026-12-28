@@ -27,21 +27,32 @@ export const FreePlanBanner: React.FC<{ usage: FreePlanUsage; onUpgrade: () => v
   );
 };
 
+export const CreditsBanner: React.FC<{ balance: number; onBuy: () => void }> = ({ balance, onBuy }) => (
+  <div className="shrink-0 flex flex-wrap items-center gap-3 border-b border-slate-800 bg-slate-900 px-4 py-2 text-xs text-slate-300">
+    <span>Saldo: <strong className={balance > 0 ? "text-amber-200" : "text-red-300"}>{balance.toLocaleString("es-DO")} créditos</strong></span>
+    <button type="button" onClick={onBuy} className="ml-auto font-black uppercase tracking-widest text-amber-200 hover:text-amber-100">
+      Precios y créditos
+    </button>
+  </div>
+);
+
 const UNIT: Record<string, string> = { BOOK: "pago único", CREDIT_PACK: "sin suscripción", SUBSCRIPTION: "al mes" };
 
 export const UpgradeModal: React.FC<{
   reason: string;
+  /** Cuenta de pago sin saldo suficiente (no es del plan gratis). */
+  outOfCredits?: boolean;
   plans: CatalogItem[] | null;
   onBuy: (item: CatalogItem) => void;
   onSeeAll: () => void;
   onClose: () => void;
-}> = ({ reason, plans, onBuy, onSeeAll, onClose }) => (
+}> = ({ reason, outOfCredits, plans, onBuy, onSeeAll, onClose }) => (
   <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4" role="dialog" aria-modal="true">
     <div className="max-h-[92vh] w-full max-w-3xl overflow-y-auto rounded-2xl border border-amber-400/40 bg-slate-950 p-6 text-slate-100 shadow-2xl">
       <div className="flex items-start justify-between gap-4">
         <div>
-          <div className="text-[10px] font-black uppercase tracking-[0.25em] text-amber-200">Plan gratis</div>
-          <h2 className="mt-2 text-2xl font-black text-white">Genera tu libro completo</h2>
+          <div className="text-[10px] font-black uppercase tracking-[0.25em] text-amber-200">{outOfCredits ? "Créditos" : "Plan gratis"}</div>
+          <h2 className="mt-2 text-2xl font-black text-white">{outOfCredits ? "Añade créditos para continuar" : "Genera tu libro completo"}</h2>
           <p className="mt-2 text-sm text-slate-300">{reason}</p>
         </div>
         <button type="button" onClick={onClose} className="text-2xl leading-none text-slate-400 hover:text-white" aria-label="Cerrar">×</button>

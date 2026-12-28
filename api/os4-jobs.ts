@@ -1,6 +1,7 @@
 import type { ErrorLike } from "../src/lib/error-like.js";
 import { createClient } from "@supabase/supabase-js";
 import { guardPaidRequest, respondGuardError } from "../src/server/request-guard.js";
+import { asCreditError } from "../src/server/credits.js";
 
 export const maxDuration = 60;
 
@@ -285,7 +286,7 @@ export default async function handler(req: any, res: any) {
         "Libro durable encolado. Supabase Cron continuará el trabajo aunque cierres el navegador.",
     });
   } catch (error_: unknown) {
-    const error = error_ as ErrorLike;
+    const error = asCreditError(error_) as ErrorLike;
     const status = Number(error?.statusCode || 500) || 500;
     return res.status(status).json({
       ok: false,

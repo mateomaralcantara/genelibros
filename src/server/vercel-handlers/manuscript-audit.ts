@@ -6,6 +6,7 @@ import type {
   ManuscriptChapterInput,
 } from "../../lib/refinery/types.js";
 import { guardPaidRequest, respondGuardError } from "../request-guard.js";
+import { chargeCredits, releaseCredits, settleCredits, type CreditCharge } from "../credits.js";
 
 export const maxDuration = 300;
 
@@ -173,6 +174,7 @@ async function persistAudit(
 }
 
 export default async function handler(req: Record<string, unknown>, res: any) {
+  let charge: CreditCharge | null = null;
   try {
     if (String(req.method || "GET").toUpperCase() !== "POST") {
       res.setHeader("Allow", "POST");
@@ -225,6 +227,7 @@ export default async function handler(req: Record<string, unknown>, res: any) {
       });
     }
 
+    charge = await chargeCredits({ kind: "user", userId: String(user.id) }, "AUDIT", { projectId });
     const result = await auditManuscript({
       project,
       chapters,
@@ -248,6 +251,8 @@ export default async function handler(req: Record<string, unknown>, res: any) {
       }
     }
 
+    await settleCredits(charge);
+    charge = null;
     return res.status(200).json({
       ok: true,
       evaluation_id: evaluationId,
@@ -260,5 +265,7 @@ export default async function handler(req: Record<string, unknown>, res: any) {
     return res.status(status).json({
       error: String(error?.message || "Book Refinery audit failed."),
     });
+  } finally {
+    await releaseCredits(charge);
   }
 }

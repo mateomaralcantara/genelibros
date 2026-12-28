@@ -33,7 +33,7 @@ export const CreditPacks: React.FC<{ items: CatalogItem[] }> = ({ items }) => {
               ))}
             </tbody>
           </table>
-          <p className="mt-3 text-xs text-slate-500">Antes de cada operación costosa verás cuántos créditos consumirá.</p>
+          <p className="mt-3 text-xs text-slate-500">Un libro nuevo (índice, propuesta, introducción y capítulos) nunca consume más que «Generar libro completo». Volver a generar un capítulo cuenta como reescritura.</p>
         </div>
       )}
     </>
@@ -84,6 +84,7 @@ const CATEGORIES: Array<{ kind: PricingCategory; label: string; unit: string; mo
 
 /** Líneas de descripción de una tarjeta (máx. 4), a partir del catálogo. */
 export function cardLines(item: CatalogItem): string[] {
+  if (item.kind === "SUBSCRIPTION" && item.features.length) return [...item.features.slice(0, 3), "Los créditos del mes caducan al terminar el mes"];
   if (item.features.length) return item.features.slice(0, 4);
   const lines: string[] = [];
   if (item.description) lines.push(item.description);

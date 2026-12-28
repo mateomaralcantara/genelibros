@@ -52,8 +52,9 @@ import { useAccessGate } from "./src/hooks/useAccessGate";
 import { getMyStaffRoles, type StaffRole } from "./src/data/editorialRepo";
 import { useProjects } from "./src/hooks/useProjects";
 import { useUserSettings } from "./src/hooks/useUserSettings";
-import { isUpgradeError, useFreePlanUsage } from "./src/hooks/useFreePlanUsage";
-import { FREE_PLAN_UPGRADE_TEXT, FreePlanBanner, FreePlanTeaser, UpgradeModal } from "./components/FreePlan";
+import { isCreditsError, isUpgradeError, useFreePlanUsage } from "./src/hooks/useFreePlanUsage";
+import { useCreditStatus } from "./src/hooks/useCreditStatus";
+import { CreditsBanner, FREE_PLAN_UPGRADE_TEXT, FreePlanBanner, FreePlanTeaser, UpgradeModal } from "./components/FreePlan";
 import { listCatalog } from "./src/data/pricingRepo";
 import { cheapestPaidPlans, type CatalogItem } from "./src/lib/commercial/pricing";
 import { REGENERATE_CONFIRM_MESSAGE, generatedProgress, isBookComplete, sectionIsGenerated } from "./src/lib/bookCompletion";
@@ -173,6 +174,11 @@ const App: React.FC = () => {
   const freeUsage = useFreePlanUsage(isFreePlan);
   const freeUsageRef = useRef(freeUsage);
   freeUsageRef.current = freeUsage;
+  // Saldo de créditos (cuentas de pago). El ref detiene "Autogenerar todo" si se agota.
+  const credits = useCreditStatus(Boolean(profile?.has_access));
+  const refreshCreditsRef = useRef(credits.refresh);
+  refreshCreditsRef.current = credits.refresh;
+  const outOfCreditsRef = useRef(false);
   // Ventana de mejora: los 3 planes de pago más baratos del catálogo.
   const [upgradePlans, setUpgradePlans] = useState<CatalogItem[] | null>(null);
   const [checkoutItem, setCheckoutItem] = useState<CatalogItem | null>(null);
@@ -414,6 +420,7 @@ const App: React.FC = () => {
       if (isUpgradeError(e)) setUpgradeReason(normalizeError(e));
       setError(normalizeError(e));
     } finally {
+      refreshCreditsRef.current();
       setIsLoading(false);
     }
   }, [persistProjectMeta, rebuildAndSnapshotMaster, upsertOneSectionFromState]);
@@ -533,10 +540,13 @@ const targetWords =
       return true;
     } catch (e) {
       if ((requestSeqRef.current[proj.id] ?? 0) !== seq) return false;
+      if (isUpgradeError(e)) setUpgradeReason(normalizeError(e));
+      if (isCreditsError(e)) outOfCreditsRef.current = true;
       setError(`Error: ${normalizeError(e)}`);
       setSectionProgress(proj.id, sectionId, "error");
       return false;
     } finally {
+      refreshCreditsRef.current();
       if (!bypass) globalGenLockRef.current = false;
     }
   }, [
@@ -572,6 +582,7 @@ const targetWords =
     }
     if (globalGenLockRef.current || anyGenerating) return;
     globalGenLockRef.current = true;
+    outOfCreditsRef.current = false;
 
     setIsLoading(true);
     setError(null);
@@ -637,6 +648,7 @@ const targetWords =
       for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
         const ok = await generateSectionCore(action, chapterNum, { bypassLock: true });
         if (ok) return true;
+        if (outOfCreditsRef.current) return false; // reintentar no sirve sin saldo
 
         if (attempt < maxAttempts) {
           console.warn(`[GENELIBROS 10/10] Reintentando ${label} (${attempt + 1}/${maxAttempts})`);
@@ -687,6 +699,7 @@ const targetWords =
 
         const ok = await runWithRetry("GENERATE_CHAPTER", chapterNumber, `capítulo ${chapterNumber}`);
         if (!ok) failed.add(chapterNumber);
+        if (outOfCreditsRef.current) break;
       }
 
       current = getFresh();
@@ -1034,6 +1047,7 @@ const targetWords =
 
         <main className="flex-1 min-w-0 min-h-0 flex flex-col bg-slate-950">
           {isFreePlan && <FreePlanBanner usage={freeUsage} onUpgrade={() => setCommercialView("services")} />}
+          {!isFreePlan && credits.status && <CreditsBanner balance={credits.status.balance} onBuy={() => setCommercialView("services")} />}
           {activeProject && (
             <div className="shrink-0 bg-slate-900 border-b border-slate-800 flex">
               <button
@@ -1135,6 +1149,7 @@ const targetWords =
       {upgradeReason && !checkoutItem && (
         <UpgradeModal
           reason={upgradeReason}
+          outOfCredits={!isFreePlan}
           plans={upgradePlans}
           onBuy={(item) => setCheckoutItem(item)}
           onClose={() => setUpgradeReason(null)}
@@ -1153,6 +1168,7 @@ const targetWords =
               setUpgradeReason(null);
               // Si el pago se confirmó, la cuenta ya tiene acceso completo.
               refreshApprovalStatus().catch(() => undefined);
+              credits.refresh();
             }}
             onViewPayments={() => {
               setCheckoutItem(null);

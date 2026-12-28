@@ -114,6 +114,22 @@ export async function getMyCreditBalance(): Promise<number> {
   return Number(data?.balance ?? 0);
 }
 
+export type CreditStatus = { metered: boolean; balance: number; next_expiry: string | null; expiring: number };
+export type CreditMovement = { id: string; delta: number; reason: string; created_at: string };
+
+/** null si no se puede leer (p. ej. falta la migración 20261122). */
+export async function getMyCreditStatus(): Promise<CreditStatus | null> {
+  const { data, error } = await supabase.rpc("my_credit_status");
+  return error ? null : (data as CreditStatus);
+}
+
+export async function listMyCreditMovements(): Promise<CreditMovement[]> {
+  const { data: u } = await supabase.auth.getUser();
+  if (!u.user) return [];
+  const { data } = await supabase.from("credit_ledger").select("id, delta, reason, created_at").eq("user_id", u.user.id).order("created_at", { ascending: false }).limit(50);
+  return (data as CreditMovement[]) ?? [];
+}
+
 /* ------------------------------- Admin ------------------------------- */
 
 export async function listPaymentsForAdmin(status?: PaymentOrder["status"]): Promise<Array<PaymentOrder & { email: string | null }>> {

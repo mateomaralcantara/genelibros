@@ -3,6 +3,7 @@ import { GoogleGenAI } from "@google/genai";
 import { createClient } from "@supabase/supabase-js";
 import { applyRetryAfter } from "../src/server/rate-limit.js";
 import { guardPaidRequest } from "../src/server/request-guard.js";
+import { chargeCredits, releaseCredits, settleCredits, type CreditCharge } from "../src/server/credits.js";
 
 type Agent =
   | "MARKET_STRATEGIST"
@@ -580,6 +581,7 @@ export default async function handler(req: Record<string, unknown>, res: any) {
     });
   }
 
+  let charge: CreditCharge | null = null;
   try {
     const user = await authenticate(req);
     // Acceso aprobado + límite de uso por usuario (protege la cuota de Gemini).
@@ -603,6 +605,7 @@ export default async function handler(req: Record<string, unknown>, res: any) {
       String(body.trace_id || "").trim() ||
       `os4_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`;
 
+    charge = await chargeCredits({ kind: "user", userId: String(user.id) }, "AGENT");
     const ai = new GoogleGenAI({ apiKey });
     const generated = await generateJson({
       ai,
@@ -620,6 +623,8 @@ export default async function handler(req: Record<string, unknown>, res: any) {
 
     const usage = generated.usage || {};
 
+    await settleCredits(charge);
+    charge = null;
     return res.status(200).json({
       ok: true,
       trace_id: traceId,
@@ -645,8 +650,10 @@ export default async function handler(req: Record<string, unknown>, res: any) {
     return res.status(status).json({
       ok: false,
       error: String(error?.message || error),
-      ...(status === 429 ? { code: "USER_QUOTA_EXCEEDED" } : {}),
+      ...(status === 429 ? { code: "USER_QUOTA_EXCEEDED" } : status === 402 ? { code: error?.code } : {}),
       latency_ms: Date.now() - started,
     });
+  } finally {
+    await releaseCredits(charge);
   }
 }
