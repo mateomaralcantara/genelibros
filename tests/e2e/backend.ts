@@ -27,6 +27,7 @@ export class Backend {
     section_versions: [],
     master_documents: [],
     project_design: [],
+    project_images: [],
     payment_orders: [],
     credit_ledger: [],
     credit_balances: [],
@@ -115,6 +116,7 @@ export class Backend {
     }
     if (path === "/api/composer") {
       const n = body.task.chapter_number;
+      if (body.task.action === "BUILD_FULL_DOSSIER") return { json: { ok: true, project_state_updated: { ...body.state }, master_document: { text: "" }, dashboard: {} } };
       if (this.metered && this.balance < 25) return { status: 402, json: { ok: false, error: "No te alcanzan los créditos: esta operación cuesta 25 y tienes 10.", code: "CREDITS_INSUFFICIENT" } };
       this.balance -= 25;
       return { json: { ok: true, project_state_updated: { chapters: [{ chapter_number: n, title: `Título ${n}`, text: `Texto nuevo. ${LONG}`, status: "COMPLETED" }] }, master_document: { text: "" }, dashboard: {} } };
@@ -171,6 +173,12 @@ export class Backend {
     await page.keyboard.press("Enter");
     await expect(dialog).toBeHidden();
   }
+}
+
+/** Abre un menú desplegable del lateral si está cerrado. */
+export async function openMenu(page: Page, title: string) {
+  const button = page.locator("#menu-lateral").getByRole("button", { name: new RegExp(`^${title}`) }).and(page.locator("[aria-expanded]"));
+  if ((await button.getAttribute("aria-expanded")) === "false") await button.click();
 }
 
 /** Sin fallos graves de accesibilidad (WCAG A/AA). */

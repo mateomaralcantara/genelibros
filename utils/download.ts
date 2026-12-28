@@ -3,10 +3,10 @@
 // (import() dinámico desde BookViewer).
 
 import { jsPDF } from 'jspdf';
-import { AlignmentType, Document, Footer, HeadingLevel, HorizontalPositionRelativeFrom, ImageRun, Packer, PageNumber, Paragraph, TextRun, VerticalPositionRelativeFrom } from 'docx';
+import { AlignmentType, Document, Footer, HeadingLevel, HorizontalPositionRelativeFrom, ImageRun, LineRuleType, Packer, PageNumber, Paragraph, TextRun, VerticalPositionRelativeFrom } from 'docx';
 import type { Project } from '../types';
-import { DEFAULT_LAYOUT, FONTS, MARGINS, PAGE_SIZES, type BookDesign } from '../src/lib/bookDesign';
-import { readCover } from './cover';
+import { DEFAULT_LAYOUT, FONTS, MARGINS, PAGE_SIZES, type BookDesign, type BookImage } from '../src/lib/bookDesign';
+import { readJpeg } from './cover';
 import { buildExportBook, fileNameFor, triggerDownload, type ExportBook } from './exportBook';
 import { parseBlocks, plain, type Run } from './markdownBlocks';
 
@@ -39,6 +39,14 @@ export function pdfText(text: string): string {
 
 const TOC_LINE = 22;
 const PLAIN: BookDesign = { cover: null, layout: DEFAULT_LAYOUT };
+type ExportDesign = BookDesign & { images?: BookImage[] };
+
+/** Tamaño de una imagen dentro del texto: ancho de la caja y media página como máximo. */
+function fitImage(image: { width: number; height: number }, maxW: number, maxH: number) {
+  // 96 px por pulgada: las pequeñas no se agrandan.
+  const scale = Math.min(0.75, maxW / image.width, maxH / image.height);
+  return { width: image.width * scale, height: image.height * scale };
+}
 
 /** PDF con texto real: portada, índice con enlaces, marcadores y número de página. */
 export function buildPdf(book: ExportBook, { cover, layout }: BookDesign = PLAIN): jsPDF {
@@ -49,7 +57,7 @@ export function buildPdf(book: ExportBook, { cover, layout }: BookDesign = PLAIN
   const size = (pt: number) => (pt * base) / 11;
   const addPage = () => pdf.addPage([pageW, pageH], 'p');
   // La página de la portada toma la proporción de la imagen: ni recortes ni franjas.
-  const image = cover ? readCover(cover) : null;
+  const image = cover ? readJpeg(cover) : null;
   const coverH = image ? (pageW * image.height) / image.width : pageH;
   const pdf = new jsPDF({ orientation: coverH < pageW ? 'l' : 'p', unit: 'pt', format: [pageW, coverH], compress: true });
   pdf.setProperties({ title: book.title });
@@ -100,6 +108,31 @@ export function buildPdf(book: ExportBook, { cover, layout }: BookDesign = PLAIN
       entries.push({ title: section.heading, page: pageNumber });
       pdf.outline.add(null, section.heading, { pageNumber });
       write(section.heading, size(18), 'bold', 14);
+    }
+    for (const item of section.images ?? []) {
+      const jpeg = readJpeg(item.image);
+      const box = fitImage(jpeg, pageW - margin * 2, (pageH - margin * 2) / 2);
+      const captionH = item.caption ? base * 3 : 0;
+      if (y + box.height + captionH > pageH - margin) {
+        addPage();
+        y = margin;
+      }
+      pdf.addImage(jpeg.bytes, 'JPEG', (pageW - box.width) / 2, y, box.width, box.height);
+      y += box.height + 6;
+      if (item.caption) {
+        const pt = base * 0.85;
+        pdf.setFont(font, 'italic');
+        pdf.setFontSize(pt);
+        for (const line of pdf.splitTextToSize(pdfText(item.caption), pageW - margin * 2) as string[]) {
+          if (y + pt * 1.4 > pageH - margin) {
+            addPage();
+            y = margin;
+          }
+          pdf.text(line.trimEnd(), pageW / 2, y + pt, { align: 'center' });
+          y += pt * 1.4;
+        }
+      }
+      y += 12;
     }
     for (const block of parseBlocks(section.markdown)) {
       if (block.type === 'rule') {
@@ -152,8 +185,8 @@ function requireContent(book: ExportBook): ExportBook {
   return book;
 }
 
-export const generatePdf = async (project: Project, design: BookDesign = PLAIN): Promise<void> => {
-  const book = requireContent(buildExportBook(project, { proposal: design.layout.proposal }));
+export const generatePdf = async (project: Project, design: ExportDesign = PLAIN): Promise<void> => {
+  const book = requireContent(buildExportBook(project, { proposal: design.layout.proposal, images: design.images }));
   buildPdf(book, design).save(fileNameFor(book.title, 'pdf'));
 };
 
@@ -167,7 +200,7 @@ export function buildDocx(book: ExportBook, { cover, layout }: BookDesign = PLAI
   const { width, height } = PAGE_SIZES[layout.pageSize];
   const margin = twips(width * MARGINS[layout.margins].ratio);
   const page = { size: { width: twips(width), height: twips(height) }, margin: { top: margin, bottom: margin, left: margin, right: margin } };
-  const image = cover ? readCover(cover) : null;
+  const image = cover ? readJpeg(cover) : null;
   const coverH = image ? (width * image.height) / image.width : 0;
   const px = (pt: number) => Math.round((pt * 96) / 72);
   const alignment = layout.justify ? AlignmentType.JUSTIFIED : undefined;
@@ -190,6 +223,21 @@ export function buildDocx(book: ExportBook, { cover, layout }: BookDesign = PLAI
         })
       );
     }
+    for (const item of section.images ?? []) {
+      const jpeg = readJpeg(item.image);
+      const m = width * MARGINS[layout.margins].ratio * 2;
+      const box = fitImage(jpeg, width - m, (height - m) / 2);
+      const alt = item.caption || 'Ilustración';
+      children.push(
+        new Paragraph({
+          alignment: AlignmentType.CENTER,
+          keepNext: Boolean(item.caption),
+          spacing: { line: 240, lineRule: LineRuleType.AUTO, after: 80 },
+          children: [new ImageRun({ type: 'jpg', data: jpeg.bytes, transformation: { width: px(box.width), height: px(box.height) }, altText: { name: alt, title: alt, description: alt } })],
+        })
+      );
+      if (item.caption) children.push(new Paragraph({ alignment: AlignmentType.CENTER, spacing: { after: 240 }, children: [new TextRun({ text: item.caption, italics: true })] }));
+    }
     for (const block of parseBlocks(section.markdown)) {
       if (block.type === 'rule') children.push(new Paragraph({ children: [new TextRun('* * *')], alignment: AlignmentType.CENTER, spacing: { before: 160, after: 160 } }));
       else if (block.type === 'heading') children.push(new Paragraph({ children: textRuns(block.runs), heading: SUBHEADING[block.level - 1], keepNext: true, spacing: { before: 240, after: 120 } }));
@@ -206,7 +254,7 @@ export function buildDocx(book: ExportBook, { cover, layout }: BookDesign = PLAI
 
   return new Document({
     title: book.title,
-    styles: { default: { ...Object.fromEntries([1, 2, 3, 4, 5, 6].map((n) => [`heading${n}`, { run: { color: '000000' } }])), document: { run: { font: FONTS[layout.font].word, size: layout.fontSize * 2 }, paragraph: { spacing: { line: Math.round(layout.lineHeight * 200) } } } } },
+    styles: { default: { ...Object.fromEntries([1, 2, 3, 4, 5, 6].map((n) => [`heading${n}`, { run: { color: '000000' } }])), document: { run: { font: FONTS[layout.font].word, size: layout.fontSize * 2 }, paragraph: { spacing: { line: Math.round(layout.lineHeight * 200), lineRule: LineRuleType.AUTO } } } } },
     sections: [
       // Portada a sangre, con la proporción de la imagen.
       ...(image
@@ -244,16 +292,16 @@ export function buildDocx(book: ExportBook, { cover, layout }: BookDesign = PLAI
   });
 }
 
-export const generateDocx = async (project: Project, design: BookDesign = PLAIN): Promise<void> => {
-  const book = requireContent(buildExportBook(project, { proposal: design.layout.proposal }));
+export const generateDocx = async (project: Project, design: ExportDesign = PLAIN): Promise<void> => {
+  const book = requireContent(buildExportBook(project, { proposal: design.layout.proposal, images: design.images }));
   triggerDownload(await Packer.toBlob(buildDocx(book, design)), fileNameFor(book.title, 'docx'));
 };
 
 /* ----------------------------------------------------------------- EPUB -- */
 
 /** Libro para lectores: sin la propuesta editorial, que es material interno. */
-export const generateEpub = async (project: Project, design: BookDesign = PLAIN): Promise<void> => {
-  const full = buildExportBook(project, { proposal: false });
+export const generateEpub = async (project: Project, design: ExportDesign = PLAIN): Promise<void> => {
+  const full = buildExportBook(project, { proposal: false, images: design.images });
   const book = requireContent(full);
   const { buildEpub } = await import('./epub');
   triggerDownload(new Blob([buildEpub(book, { cover: design.cover }) as BlobPart], { type: 'application/epub+zip' }), fileNameFor(book.title, 'epub'));

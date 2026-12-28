@@ -43,6 +43,11 @@ import {
 
 import { callComposer, autoExtendChapterDev } from "./src/lib/gemini";
 import type { ComposerTask } from "./src/lib/types.local";
+import BookDesign from "./components/BookDesign";
+import SideMenu from "./components/SideMenu";
+import { applyDraft } from "./src/data/designRepo";
+import { EMPTY_DRAFT, type DraftDesign } from "./src/lib/bookDesign";
+import { bookSections } from "./src/lib/bookSections";
 import { AuthScreen, NewPasswordScreen } from "./components/AuthGate";
 import { AccessProcessingScreen } from "./components/AccessProcessingScreen";
 import { DeviceSessionScreen } from "./components/DeviceSessionScreen";
@@ -196,6 +201,15 @@ const App: React.FC = () => {
   const [signupOpen, setSignupOpen] = useState(linkFailed);
   // Menú lateral en pantallas pequeñas.
   const [menuOpen, setMenuOpen] = useState(false);
+  // Portada, imágenes y maquetación elegidas antes de crear el libro.
+  const [draft, setDraft] = useState<DraftDesign>(EMPTY_DRAFT);
+  const draftRef = useRef(draft);
+  draftRef.current = draft;
+  const changeDraft = useCallback((patch: Partial<DraftDesign>) => setDraft((prev) => ({ ...prev, ...patch })), []);
+  const [imagesVersion, setImagesVersion] = useState(0);
+  // Otra persona que entre en este navegador no hereda el borrador.
+  const userId = session?.user?.id;
+  useEffect(() => setDraft(EMPTY_DRAFT), [userId]);
   const [linkError, setLinkError] = useState(linkFailed ? "El enlace del correo caducó o ya se usó. Pide uno nuevo o inicia sesión." : null);
   // Plan gratis para la tarjeta de la esquina (visitantes).
   const [guestFreePlan, setGuestFreePlan] = useState<CatalogItem | null>(null);
@@ -315,6 +329,10 @@ const App: React.FC = () => {
         continuity_pack: { chapter_count: desiredChapterCount },
       });
 
+      // Si falla, el libro sigue adelante y se avisa al final.
+      const chosen = draftRef.current;
+      const designProblem = await applyDraft(dbProject.id, chosen, seedOutline.length).then(() => null, normalizeError);
+
       const task: ComposerTask = { action: "BUILD_FULL_DOSSIER", target_length_words: 1500, active_view: "DOSSIER" };
       const seedState: Partial<ProjectState> = {
         project_id: dbProject.id,
@@ -409,6 +427,8 @@ const App: React.FC = () => {
       ];
       setProjects(projectsRef.current);
       setActiveProjectId(updatedWithMaster.id);
+      if (designProblem) window.alert(`El libro se creó, pero no se aplicaron todas tus opciones: ${designProblem} Revisa Portada, Imágenes y Maquetación en el menú.`);
+      setDraft(EMPTY_DRAFT);
       if (isFreePlanRef.current) freeUsageRef.current.refresh();
       else fullBookAutostartRef.current = updatedWithMaster.id;
       setViewMode("plan");
@@ -982,8 +1002,28 @@ const targetWords =
             </div>
           </div>
 
-          <div className="flex-1 min-h-0 overflow-y-auto p-4 space-y-4">
-            <div className="bg-slate-950/40 border border-slate-800 rounded-xl p-3">
+          <div className="flex-1 min-h-0 overflow-y-auto p-4 space-y-2">
+            <TableOfContents
+              projects={projects}
+              activeProjectId={activeProjectId}
+              onSelectProject={(id) => {
+                setMenuOpen(false);
+                void handleSelectProject(id);
+              }}
+              onSave={handleSaveSnapshot}
+              onCreateNew={() => {
+                setMenuOpen(false);
+                clearActiveProject();
+                setMessages([initialWelcomeMessage]);
+                setError(null);
+              }}
+              onDeleteProject={handleDeleteProject as any}
+              isLoading={isLoading || anyGenerating}
+              draft={draft}
+              onDraft={changeDraft}
+              onImagesSaved={() => setImagesVersion((n) => n + 1)}
+              newBookSettings={
+            <div className="border-t border-slate-800 pt-2">
               <div className="text-[10px] font-black tracking-widest uppercase text-slate-400">
                 Longitud por capítulo (global)
               </div>
@@ -1030,25 +1070,10 @@ const targetWords =
                 </button>
               </div>
             </div>
-
-            <TableOfContents
-              projects={projects}
-              activeProjectId={activeProjectId}
-              onSelectProject={(id) => {
-                setMenuOpen(false);
-                void handleSelectProject(id);
-              }}
-              onSave={handleSaveSnapshot}
-              onCreateNew={() => {
-                setMenuOpen(false);
-                clearActiveProject();
-                setMessages([initialWelcomeMessage]);
-                setError(null);
-              }}
-              onDeleteProject={handleDeleteProject as any}
-              isLoading={isLoading || anyGenerating}
+              }
             />
 
+            <SideMenu id="side:account" title="Servicios y cuenta">
             <button
               type="button"
               onClick={() => setCommercialView("services")}
@@ -1064,6 +1089,7 @@ const targetWords =
             >
               Cerrar sesión
             </button>
+            </SideMenu>
           </div>
         </aside>
 
@@ -1162,12 +1188,16 @@ const targetWords =
                 </div>
               ) : (
                 <div className="min-h-full bg-slate-950">
-                  <BookViewer project={activeProject} onEditSection={handleEditSection as any} />
+                  <BookViewer project={activeProject} onEditSection={handleEditSection as any} imagesVersion={imagesVersion} />
                 </div>
               )
             ) : (
               <div className="min-h-full bg-slate-950">
-                <ChatInterface messages={messages} isLoading={isLoading} onSendMessage={handleStartNewBook} error={error} initialText={pendingIdea} />
+                <ChatInterface messages={messages} isLoading={isLoading} onSendMessage={handleStartNewBook} error={error} initialText={pendingIdea}
+                  options={
+                    <BookDesign menuId="new" className="grid items-start gap-2 md:grid-cols-3" projectId={null} title="" sections={bookSections(null)} draft={draft} onDraft={changeDraft} />
+                  }
+                />
               </div>
             )}
 

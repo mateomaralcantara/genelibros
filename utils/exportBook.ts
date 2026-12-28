@@ -1,12 +1,15 @@
 // Contenido del libro a exportar y utilidades comunes a PDF, Word y EPUB.
 
 import type { Project } from '../types';
+import type { BookImage } from '../src/lib/bookDesign';
 
 export type ExportSection = {
   /** Título de la sección ("Propuesta editorial", "Capítulo 3: ..."). Vacío = texto sin título. */
   heading: string;
   /** Texto en Markdown. */
   markdown: string;
+  /** Imágenes al empezar la sección. */
+  images?: BookImage[];
 };
 
 export type ExportBook = {
@@ -63,16 +66,20 @@ function withoutRepeatedTitle(markdown: string, titles: string[]): string {
  * Si el estado no tiene secciones con texto, usa el documento maestro.
  * Tolera libros incompletos (antes fallaba si faltaba la propuesta).
  */
-export function buildExportBook(project: Project, opts: { proposal?: boolean } = {}): ExportBook {
+export function buildExportBook(project: Project, opts: { proposal?: boolean; images?: BookImage[] } = {}): ExportBook {
   const st: any = (project as { state?: unknown })?.state ?? {};
   const title = str(st.book_title).trim() || str((project as { title?: unknown })?.title).trim() || 'Libro';
   const sections: ExportSection[] = [];
+  const imagesOf = (section: string) => {
+    const images = opts.images?.filter((i) => i.section === section) ?? [];
+    return images.length ? { images } : {};
+  };
 
   const proposal = str(st.proposal?.text).trim();
   if (proposal && opts.proposal !== false) sections.push({ heading: 'Propuesta editorial', markdown: withoutRepeatedTitle(proposal, ['Propuesta editorial']) });
 
   const intro = str(st.introduction?.text).trim();
-  if (intro) sections.push({ heading: 'Introducción', markdown: withoutRepeatedTitle(intro, ['Introducción']) });
+  if (intro) sections.push({ heading: 'Introducción', markdown: withoutRepeatedTitle(intro, ['Introducción']), ...imagesOf('intro') });
 
   const chapters = (Array.isArray(st.chapters) ? st.chapters : [])
     .filter((c: Record<string, unknown>) => str(c?.text).trim())
@@ -82,7 +89,7 @@ export function buildExportBook(project: Project, opts: { proposal?: boolean } =
     const n = Number(ch?.chapter_number) || 0;
     const chTitle = str(ch?.title).trim();
     const heading = n ? `Capítulo ${n}${chTitle && chTitle !== `Capítulo ${n}` ? `: ${chTitle}` : ''}` : chTitle;
-    sections.push({ heading, markdown: withoutRepeatedTitle(str(ch.text).trim(), [heading, chTitle]) });
+    sections.push({ heading, markdown: withoutRepeatedTitle(str(ch.text).trim(), [heading, chTitle]), ...imagesOf(`chap-${n}`) });
   }
 
   if (!sections.length) {

@@ -2,6 +2,9 @@ import React, { useMemo } from 'react';
 import type { Project } from '../types';
 import { countWords } from '../utils/helpers';
 import BookDesign from './BookDesign';
+import SideMenu from './SideMenu';
+import { bookSections } from '../src/lib/bookSections';
+import type { DraftDesign } from '../src/lib/bookDesign';
 import { FileTextIcon, PlusCircleIcon, SaveIcon, CheckCircleIcon, CircleIcon, RocketIcon } from './Icons';
 
 interface SidebarProps {
@@ -12,6 +15,11 @@ interface SidebarProps {
   onCreateNew: () => void;
   onDeleteProject?: (id: string) => void;
   isLoading: boolean;
+  draft: DraftDesign;
+  onDraft: (patch: Partial<DraftDesign>) => void;
+  onImagesSaved: () => void;
+  /** Ajustes que se muestran dentro de «Libro nuevo». */
+  newBookSettings?: React.ReactNode;
 }
 
 function getMasterTextForCount(p: Project): string {
@@ -83,6 +91,10 @@ const TableOfContents: React.FC<SidebarProps> = ({
   onCreateNew,
   onDeleteProject,
   isLoading,
+  draft,
+  onDraft,
+  onImagesSaved,
+  newBookSettings,
 }) => {
   const safeProjects = Array.isArray(projects) ? projects : [];
 
@@ -113,33 +125,19 @@ const TableOfContents: React.FC<SidebarProps> = ({
   }, [activeProject]);
 
   return (
-    <div className="flex flex-col h-full gap-4">
-      <div className="space-y-2">
+    <div className="space-y-2">
+      <SideMenu id="side:new" title="Libro nuevo" defaultOpen>
         <button
           onClick={onCreateNew}
           className="w-full flex items-center justify-center gap-2 py-2.5 bg-indigo-600 hover:bg-indigo-500 rounded-xl font-black text-xs uppercase tracking-widest transition-colors shadow-lg shadow-indigo-600/20"
         >
           <PlusCircleIcon className="w-4 h-4" /> Crear Nuevo Libro
         </button>
+        {newBookSettings}
+      </SideMenu>
 
-        <div className="py-2">
-          <BookDesign projectId={activeProjectId} title={activeProject?.title ?? ''} />
-        </div>
-
-        <button
-          onClick={onSave}
-          className="w-full flex items-center justify-center gap-2 py-2 bg-slate-700 hover:bg-slate-600 rounded-xl font-bold text-xs transition-colors"
-        >
-          <SaveIcon className="w-4 h-4" /> Guardar Estado
-        </button>
-      </div>
-
-      <div className="flex-1 overflow-y-auto space-y-6 pr-2">
-        <section>
-          <h3 className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-3 px-2">
-            Biblioteca Editorial
-          </h3>
-
+      <SideMenu id="side:library" title="Mis libros" note={safeProjects.length ? String(safeProjects.length) : undefined} defaultOpen>
+        {!safeProjects.length && <p className="text-xs text-slate-400">Aún no tienes libros.</p>}
           <div className="space-y-1">
             {safeProjects.map((p) => {
               const totalWords = wordsByProjectId.get(p.id) ?? 0;
@@ -185,14 +183,20 @@ const TableOfContents: React.FC<SidebarProps> = ({
               );
             })}
           </div>
-        </section>
+      </SideMenu>
 
-        {activeProject && activeMenuItems.length > 0 && (
-          <section className="border-t border-slate-700 pt-4">
-            <h3 className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-3 px-2">
-              Estructura Activa
-            </h3>
+      <BookDesign
+        menuId="side"
+        projectId={activeProjectId}
+        title={activeProject?.title ?? ''}
+        sections={bookSections(activeProject)}
+        draft={draft}
+        onDraft={onDraft}
+        onImagesSaved={onImagesSaved}
+      />
 
+      {activeProject && (
+        <SideMenu id="side:structure" title="Estructura del libro">
             <div className="space-y-0.5">
               {activeMenuItems.map((item: Record<string, unknown>, idx: number) => {
                 const key = normalizeProgressKeyFromMenuItem(item) || `item-${idx}`;
@@ -239,20 +243,18 @@ const TableOfContents: React.FC<SidebarProps> = ({
                 );
               })}
             </div>
-          </section>
-        )}
-      </div>
+        <button
+          onClick={onSave}
+          className="w-full flex items-center justify-center gap-2 py-2 bg-slate-700 hover:bg-slate-600 rounded-xl font-bold text-xs transition-colors"
+        >
+          <SaveIcon className="w-4 h-4" /> Guardar Estado
+        </button>
+        </SideMenu>
+      )}
 
-      <div className="bg-slate-900/50 p-4 rounded-2xl border border-slate-700/50 text-[10px] text-slate-400">
-        <p className="flex items-center gap-2">
-          <RocketIcon className="w-3 h-3 text-indigo-500" /> Engine: V3-Dossier
-        </p>
-        <p className="mt-1">Modo: Arquitectura Modular</p>
-        {isLoading && <p className="mt-2 text-indigo-400">Generando…</p>}
-      </div>
+      {isLoading && <p role="status" className="px-2 text-xs text-indigo-300">Generando…</p>}
     </div>
   );
 };
 
 export default TableOfContents;
-

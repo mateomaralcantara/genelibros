@@ -529,3 +529,37 @@ begin
   if exists (select 1 from public.project_design where project_id = p) then raise exception 'La portada sobrevivió al libro'; end if;
 end $$;
 select 'PORTADA OK';
+
+-- Imágenes interiores: solo el dueño del libro.
+do $$
+declare
+  u uuid := '7c7c7c7c-0000-4000-8000-000000000001';
+  other uuid := '7c7c7c7c-0000-4000-8000-000000000002';
+  p uuid;
+  n int;
+begin
+  insert into auth.users(id, email) values (u, 'imagenes@example.com'), (other, 'otro-imagenes@example.com');
+  insert into public.projects(user_id, title) values (u, 'Con imágenes') returning id into p;
+  set local role authenticated;
+  perform set_config('request.jwt.claim.role', 'authenticated', true);
+  perform set_config('request.jwt.claim.sub', u::text, true);
+  insert into public.project_images(project_id, section, image) values (p, 'chap-2', 'data:image/jpeg;base64,AAAA');
+  begin
+    insert into public.project_images(project_id, section, image) values (p, 'otra', 'data:image/jpeg;base64,AAAA');
+    raise exception 'Aceptó una sección desconocida';
+  exception when check_violation then null; end;
+  perform set_config('request.jwt.claim.sub', other::text, true);
+  select count(*) into n from public.project_images;
+  if n <> 0 then raise exception 'Otro usuario ve las imágenes'; end if;
+  delete from public.project_images where project_id = p;
+  get diagnostics n = row_count;
+  if n <> 0 then raise exception 'Otro usuario borró las imágenes'; end if;
+  begin
+    insert into public.project_images(project_id, section, image) values (p, 'intro', 'data:image/jpeg;base64,AAAA');
+    raise exception 'Otro usuario añadió imágenes a un libro ajeno';
+  exception when insufficient_privilege then null; end;
+  reset role;
+  delete from public.projects where id = p;
+  if exists (select 1 from public.project_images where project_id = p) then raise exception 'Las imágenes sobrevivieron al libro'; end if;
+end $$;
+select 'IMAGENES OK';

@@ -99,37 +99,42 @@ export function drawCover(canvas: HTMLCanvasElement, o: CoverOptions) {
 const MAX_CHARS = 3_900_000;
 
 /** JPEG por debajo del límite de la base de datos, bajando la calidad si hace falta. */
-export function canvasToCover(canvas: HTMLCanvasElement): string {
+export function canvasToCover(canvas: HTMLCanvasElement, maxChars = MAX_CHARS): string {
   for (const quality of [0.9, 0.8, 0.65, 0.5]) {
     const url = canvas.toDataURL("image/jpeg", quality);
     if (!url.startsWith("data:image/jpeg")) break;
-    if (url.length <= MAX_CHARS) return url;
+    if (url.length <= maxChars) return url;
   }
-  throw new Error("No se pudo preparar la imagen de la portada.");
+  throw new Error("No se pudo preparar la imagen.");
 }
 
-/** Imagen del usuario → JPEG de como máximo 1600 × 2560, sin recortar. */
-export async function imageFileToCover(file: File): Promise<{ cover: string; width: number; height: number }> {
+/** Portada: hasta 1600 × 2560 px. */
+export const COVER_LIMITS = { width: 1600, height: 2560, chars: MAX_CHARS };
+/** Imágenes interiores: más ligeras, puede haber muchas. */
+export const IMAGE_LIMITS = { width: 1400, height: 1800, chars: 1_900_000 };
+
+/** Imagen del usuario → JPEG dentro de los límites, sin recortar. */
+export async function imageFileToJpeg(file: File, max: typeof COVER_LIMITS): Promise<{ image: string; width: number; height: number }> {
   if (!/^image\/(jpeg|png|webp)$/.test(file.type)) throw new Error("Elige una imagen JPG, PNG o WebP.");
   if (file.size > 30 * 1024 * 1024) throw new Error("La imagen pesa más de 30 MB. Elige una más ligera.");
-  const image = await createImageBitmap(file).catch(() => {
+  const bitmap = await createImageBitmap(file).catch(() => {
     throw new Error("No se pudo leer la imagen. Puede estar dañada.");
   });
-  const { width, height } = image;
-  const scale = Math.min(1, 1600 / width, 2560 / height);
+  const { width, height } = bitmap;
+  const scale = Math.min(1, max.width / width, max.height / height);
   const canvas = document.createElement("canvas");
   canvas.width = Math.max(1, Math.round(width * scale));
   canvas.height = Math.max(1, Math.round(height * scale));
   const ctx = canvas.getContext("2d")!;
   ctx.fillStyle = "#ffffff"; // lo transparente queda blanco, no negro
   ctx.fillRect(0, 0, canvas.width, canvas.height);
-  ctx.drawImage(image, 0, 0, canvas.width, canvas.height);
-  image.close();
-  return { cover: canvasToCover(canvas), width, height };
+  ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+  bitmap.close();
+  return { image: canvasToCover(canvas, max.chars), width, height };
 }
 
-/** Bytes y tamaño en píxeles de una portada JPEG (cabecera SOF). */
-export function readCover(cover: string): { bytes: Uint8Array; width: number; height: number } {
+/** Bytes y tamaño en píxeles de una imagen JPEG guardada (cabecera SOF). */
+export function readJpeg(cover: string): { bytes: Uint8Array; width: number; height: number } {
   const bytes = Uint8Array.from(atob(cover.slice(cover.indexOf(",") + 1)), (ch) => ch.charCodeAt(0));
   for (let i = 2; i + 9 < bytes.length && bytes[i] === 0xff; i += 2 + bytes[i + 2] * 256 + bytes[i + 3]) {
     const marker = bytes[i + 1];
@@ -137,5 +142,5 @@ export function readCover(cover: string): { bytes: Uint8Array; width: number; he
       return { bytes, height: bytes[i + 5] * 256 + bytes[i + 6], width: bytes[i + 7] * 256 + bytes[i + 8] };
     }
   }
-  throw new Error("La portada guardada no se puede leer. Vuelve a subirla.");
+  throw new Error("Una imagen guardada no se puede leer. Vuelve a subirla.");
 }

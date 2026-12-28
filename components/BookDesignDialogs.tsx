@@ -2,45 +2,44 @@
 
 import React, { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { saveDesign } from "../src/data/designRepo";
-import { FONTS, FONT_SIZES, LINE_HEIGHTS, MARGINS, PAGE_SIZES, type BookDesign, type BookLayout } from "../src/lib/bookDesign";
+import { FONTS, FONT_SIZES, LINE_HEIGHTS, MARGINS, MAX_IMAGES, PAGE_SIZES, type BookDesign, type BookImage, type BookLayout } from "../src/lib/bookDesign";
 import { useDialog } from "../src/hooks/useDialog";
-import { canvasToCover, drawCover, imageFileToCover, PALETTES, TEMPLATES, type CoverOptions } from "../utils/cover";
-import type { DesignDialog } from "./BookDesign";
+import { canvasToCover, COVER_LIMITS, drawCover, IMAGE_LIMITS, imageFileToJpeg, PALETTES, TEMPLATES, type CoverOptions } from "../utils/cover";
+import type { DesignDialog, SectionOption } from "./BookDesign";
 
 type Props = {
   kind: DesignDialog;
-  projectId: string;
   title: string;
   design: BookDesign;
   onClose: () => void;
-  onSaved: (patch: Partial<BookDesign>) => void;
+  onSave: (patch: Partial<BookDesign>) => Promise<void>;
+  sections: SectionOption[];
+  loadImages: () => Promise<BookImage[]>;
+  onSaveImages: (before: BookImage[], after: BookImage[]) => Promise<void>;
 };
 
 const label = "block text-xs font-bold text-slate-300";
 const field = "mt-1 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm font-normal text-slate-100";
 const primary = "rounded-xl bg-indigo-600 px-4 py-2.5 text-xs font-black uppercase tracking-widest text-white hover:bg-indigo-500 disabled:opacity-50";
 const secondary = "rounded-xl bg-slate-800 px-4 py-2.5 text-xs font-black uppercase tracking-widest text-slate-100 hover:bg-slate-700 disabled:opacity-50";
-const TITLES = { create: "Crear portada", upload: "Subir portada", layout: "Maquetación" };
+const TITLES = { create: "Crear portada", upload: "Subir portada", images: "Imágenes del libro", layout: "Maquetación" };
 
-const BookDesignDialogs: React.FC<Props> = ({ kind, projectId, title, design, onClose, onSaved }) => {
+const BookDesignDialogs: React.FC<Props> = ({ kind, title, design, sections, loadImages, onClose, onSave, onSaveImages }) => {
   const ref = useDialog<HTMLDivElement>(onClose);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const save = async (make: () => Partial<BookDesign>) => {
+  const run = async (work: () => Promise<void>) => {
     setBusy(true);
     setError(null);
     try {
-      const patch = make();
-      await saveDesign(projectId, patch);
-      onSaved(patch);
+      await work();
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
       setBusy(false);
     }
   };
-  const Body = { create: CreateCover, upload: UploadCover, layout: Layout }[kind];
+  const body = { title, design, busy, setError, save: (make: () => Partial<BookDesign>) => run(async () => onSave(make())) };
 
   // Fuera del menú lateral: en el móvil su contenedor limitaría la ventana.
   return createPortal(
@@ -50,7 +49,10 @@ const BookDesignDialogs: React.FC<Props> = ({ kind, projectId, title, design, on
           <h2 className="text-xl font-black text-white">{TITLES[kind]}</h2>
           <button type="button" onClick={onClose} aria-label="Cerrar" className="text-2xl leading-none text-slate-400 hover:text-white">×</button>
         </div>
-        <Body title={title} design={design} busy={busy} save={save} setError={setError} />
+        {kind === "create" && <CreateCover {...body} />}
+        {kind === "upload" && <UploadCover {...body} />}
+        {kind === "layout" && <Layout {...body} />}
+        {kind === "images" && <Images sections={sections} load={loadImages} busy={busy} setError={setError} save={(before, after) => run(() => onSaveImages(before, after))} />}
         {error && <p role="alert" className="mt-3 text-sm text-red-300">{error}</p>}
       </div>
     </div>,
@@ -127,9 +129,9 @@ const CreateCover: React.FC<BodyProps> = ({ title, design, busy, save }) => {
 };
 
 const UploadCover: React.FC<BodyProps> = ({ design, busy, save, setError }) => {
-  const [picked, setPicked] = useState<{ cover: string; width: number; height: number } | null>(null);
+  const [picked, setPicked] = useState<{ image: string; width: number; height: number } | null>(null);
   const latest = useRef(0);
-  const shown = picked?.cover ?? design.cover;
+  const shown = picked?.image ?? design.cover;
   const warning =
     picked && picked.width > picked.height
       ? "La imagen es horizontal; las portadas suelen ser verticales."
@@ -152,7 +154,7 @@ const UploadCover: React.FC<BodyProps> = ({ design, busy, save, setError }) => {
               setError(null);
               setPicked(null);
               if (!file) return;
-              imageFileToCover(file)
+              imageFileToJpeg(file, COVER_LIMITS)
                 .then((r) => turn === latest.current && setPicked(r))
                 .catch((err) => turn === latest.current && setError(err instanceof Error ? err.message : String(err)));
             }}
@@ -161,7 +163,7 @@ const UploadCover: React.FC<BodyProps> = ({ design, busy, save, setError }) => {
         <p className="text-xs text-slate-400">Tamaño recomendado: 1600 × 2400 px. La imagen se usa entera, sin recortes.</p>
         {warning && <p role="status" className="text-sm text-amber-200">{warning}</p>}
         <div className="flex flex-wrap gap-2 pt-2">
-          <button type="button" disabled={busy || !picked} className={primary} onClick={() => void save(() => ({ cover: picked!.cover }))}>{busy ? "Guardando…" : "Guardar portada"}</button>
+          <button type="button" disabled={busy || !picked} className={primary} onClick={() => void save(() => ({ cover: picked!.image }))}>{busy ? "Guardando…" : "Guardar portada"}</button>
           <RemoveCover design={design} busy={busy} save={save} />
         </div>
       </div>
@@ -170,6 +172,96 @@ const UploadCover: React.FC<BodyProps> = ({ design, busy, save, setError }) => {
       ) : (
         <div className="mx-auto flex aspect-[2/3] w-full max-w-[240px] items-center justify-center rounded border border-dashed border-slate-600 text-xs text-slate-400">Sin portada</div>
       )}
+    </div>
+  );
+};
+
+const Images: React.FC<{
+  sections: SectionOption[];
+  load: () => Promise<BookImage[]>;
+  busy: boolean;
+  setError: (message: string | null) => void;
+  save: (before: BookImage[], after: BookImage[]) => Promise<void>;
+}> = ({ sections, load, busy, setError, save }) => {
+  const [before, setBefore] = useState<BookImage[] | null>(null);
+  const [items, setItems] = useState<BookImage[]>([]);
+  const [reading, setReading] = useState(false);
+  const loadRef = useRef(load);
+  useEffect(() => {
+    let current = true;
+    loadRef.current()
+      .then((list) => {
+        if (!current) return;
+        setBefore(list);
+        setItems(list);
+      })
+      .catch((e) => current && setError(e instanceof Error ? e.message : String(e)));
+    return () => {
+      current = false;
+    };
+  }, [setError]);
+
+  const add = async (files: File[]) => {
+    setError(null);
+    setReading(true);
+    const problems: string[] = [];
+    const room = MAX_IMAGES - items.length;
+    if (files.length > room) problems.push(`Caben ${MAX_IMAGES} imágenes por libro.`);
+    const added: BookImage[] = [];
+    for (const file of files.slice(0, room)) {
+      try {
+        const { image } = await imageFileToJpeg(file, IMAGE_LIMITS);
+        added.push({ id: crypto.randomUUID(), section: sections[0].value, caption: "", image });
+      } catch (e) {
+        problems.push(`${file.name}: ${e instanceof Error ? e.message : String(e)}`);
+      }
+    }
+    setItems((prev) => [...prev, ...added]);
+    if (problems.length) setError(problems.join(" "));
+    setReading(false);
+  };
+  const change = (id: string, patch: Partial<BookImage>) => setItems((prev) => prev.map((i) => (i.id === id ? { ...i, ...patch } : i)));
+
+  if (!before) return <p className="mt-4 text-sm text-slate-400">Cargando…</p>;
+  return (
+    <div className="mt-4 space-y-4">
+      <label className={label}>
+        Añadir imágenes JPG, PNG o WebP
+        <input
+          data-autofocus
+          type="file"
+          multiple
+          disabled={reading || items.length >= MAX_IMAGES}
+          accept="image/jpeg,image/png,image/webp"
+          className={`${field} file:mr-3 file:rounded file:border-0 file:bg-slate-700 file:px-3 file:py-1 file:text-slate-100`}
+          onChange={(e) => {
+            const files = [...(e.target.files ?? [])];
+            e.target.value = "";
+            void add(files);
+          }}
+        />
+      </label>
+      <p className="text-xs text-slate-400">Cada imagen sale al empezar la introducción o el capítulo que elijas, en el lector y en el PDF, Word y EPUB. Usa imágenes tuyas o con permiso.</p>
+      {reading && <p role="status" className="text-sm text-slate-300">Preparando imágenes…</p>}
+      <ul className="space-y-3">
+        {items.map((item, i) => (
+          <li key={item.id} className="flex flex-wrap items-start gap-3 rounded-xl border border-slate-700 p-3 sm:flex-nowrap">
+            <img src={item.image} alt={item.caption || `Imagen ${i + 1}`} className="h-24 w-24 shrink-0 rounded bg-slate-950 object-contain" />
+            <div className="grid min-w-0 flex-1 gap-2 sm:grid-cols-2">
+              <label className={label}>
+                Dónde va
+                <select className={field} value={item.section} onChange={(e) => change(item.id, { section: e.target.value })}>
+                  {!sections.some((s) => s.value === item.section) && <option value={item.section}>Capítulo que ya no existe</option>}
+                  {sections.map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}
+                </select>
+              </label>
+              <label className={label}>Pie de foto (opcional)<input maxLength={300} className={field} value={item.caption} onChange={(e) => change(item.id, { caption: e.target.value })} /></label>
+            </div>
+            <button type="button" aria-label={`Quitar imagen ${i + 1}`} className={secondary} onClick={() => setItems((prev) => prev.filter((x) => x.id !== item.id))}>Quitar</button>
+          </li>
+        ))}
+      </ul>
+      <button type="button" disabled={busy || reading} className={primary} onClick={() => void save(before, items)}>{busy ? "Guardando…" : "Guardar imágenes"}</button>
     </div>
   );
 };

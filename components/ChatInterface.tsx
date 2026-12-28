@@ -15,6 +15,8 @@ interface ChatInterfaceProps {
   initialText?: string;
   /** Visitante sin cuenta: en vez de enviar o abrir el planificador, pide inscribirse. */
   onRequireSignup?: (pendingText: string) => void;
+  /** Opciones del libro nuevo (portada, imágenes, maquetación). */
+  options?: React.ReactNode;
 }
 
 const ChatInterface: React.FC<ChatInterfaceProps> = ({
@@ -24,6 +26,7 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
   error,
   initialText = '',
   onRequireSignup,
+  options,
 }) => {
   const [inputText, setInputText] = useState(initialText);
   const [plannerOpen, setPlannerOpen] = useState(false);
@@ -101,6 +104,12 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
                 <AlertTriangleIcon className="w-4 h-4"/>
                 <span>{error}</span>
             </div>
+        )}
+        {options && (
+          <fieldset disabled={isLoading} className="mb-3">
+            <legend className="mb-2 text-xs font-bold text-slate-200">Opciones de tu libro nuevo <span className="font-normal text-slate-400">(puedes cambiarlas después)</span></legend>
+            {options}
+          </fieldset>
         )}
         {plannerOpen ? (
           <div className="mb-3">

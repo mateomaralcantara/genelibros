@@ -1,4 +1,4 @@
-import { USER, expect, expectAccessible, test } from "./backend";
+import { USER, expect, expectAccessible, openMenu, test } from "./backend";
 
 const order = (o: Record<string, unknown>) => ({
   user_id: USER.id, purpose: "CREDITS", reference_id: null, currency: "USD", catalog_code: "PACK_100", credits: 100, transfer_reference: null,
@@ -10,6 +10,7 @@ test("servicios y pagos del cliente son accesibles", async ({ page, backend }) =
   backend.db.payment_orders = [order({ id: "a", provider: "PAYPAL", amount: 10 })];
   backend.db.credit_ledger = [{ id: "m", user_id: USER.id, delta: -25, reason: "Capítulo 2", created_at: "2026-12-02T10:00:00Z" }];
   await backend.signIn(page);
+  await openMenu(page, "Servicios y cuenta");
   await page.getByRole("button", { name: /Servicios LibroSeller/ }).click();
   await expect(page.getByRole("heading", { name: "¿Cómo quieres hacer tu libro?" })).toBeVisible();
   await expectAccessible(page);
@@ -26,6 +27,7 @@ test("el admin reembolsa: parcial por PayPal y total por transferencia", async (
     order({ id: "55555555-5555-4555-8555-555555555555", provider: "MANUAL_TRANSFER", amount: 10 }),
   ];
   await backend.signIn(page);
+  await openMenu(page, "Servicios y cuenta");
   await page.getByRole("button", { name: /Servicios LibroSeller · Equipo/ }).click();
   await page.getByRole("button", { name: "Panel del equipo" }).click();
   await page.getByRole("button", { name: "Pagos", exact: true }).click();

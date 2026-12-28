@@ -46,3 +46,17 @@ export function normalizeLayout(raw: unknown): BookLayout {
     proposal: typeof r.proposal === "boolean" ? r.proposal : d.proposal,
   };
 }
+
+/** Ilustración al empezar una sección. section: "intro" o "chap-3". */
+export type BookImage = { id: string; section: string; caption: string; image: string };
+export const MAX_IMAGES = 20;
+
+/** Opciones elegidas antes de crear el libro. */
+export type DraftDesign = BookDesign & { images: BookImage[] };
+export const EMPTY_DRAFT: DraftDesign = { cover: null, layout: DEFAULT_LAYOUT, images: [] };
+
+export const chapterOf = (section: string): number => Number(section.match(/^chap-(\d+)$/)?.[1] ?? 0);
+
+/** Al crear el libro, lo asignado a un capítulo que no existe pasa al último. */
+export const fitImagesToChapters = (images: BookImage[], chapters: number): BookImage[] =>
+  images.map((i) => (chapterOf(i.section) > chapters ? { ...i, section: chapters ? `chap-${chapters}` : "intro" } : i));

@@ -1,7 +1,8 @@
 import React, { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import ReactMarkdown, { type Components } from 'react-markdown';
 import remarkGfm from 'remark-gfm';
-import { getDesign } from '../src/data/designRepo';
+import { getDesign, getImages } from '../src/data/designRepo';
+import type { BookImage } from '../src/lib/bookDesign';
 import type { Project } from '../types';
 import { countWords } from '../utils/helpers';
 import { FileDownIcon } from './Icons';
@@ -12,6 +13,8 @@ type EditSectionPayload =
   | { kind: 'chapter'; chapterNumber: number; title?: string; text: string };
 
 interface BookViewerProps {
+  /** Cambia cuando se guardan imágenes, para volver a cargarlas. */
+  imagesVersion?: number;
   project: Project;
   onEditSection?: (payload: EditSectionPayload) => void;
 }
@@ -455,7 +458,37 @@ function buildSectionMarkdown(project: Project, key: string, fullText: string, a
   return '';
 }
 
-const BookViewer: React.FC<BookViewerProps> = ({ project, onEditSection }) => {
+const titleKey = (text: string) => text.normalize('NFD').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '');
+
+const BookViewer: React.FC<BookViewerProps> = ({ project, onEditSection, imagesVersion = 0 }) => {
+  const [images, setImages] = useState<BookImage[]>([]);
+  const [imagesError, setImagesError] = useState<string | null>(null);
+  useEffect(() => {
+    let current = true;
+    setImages([]);
+    setImagesError(null);
+    getImages(project.id)
+      .then((list) => current && setImages(list))
+      .catch((e) => current && setImagesError(e instanceof Error ? e.message : String(e)));
+    return () => {
+      current = false;
+    };
+  }, [project.id, imagesVersion]);
+
+  /** Título de sección → sus imágenes, para mostrarlas debajo. */
+  const imagesByTitle = useMemo(() => {
+    const map = new Map<string, BookImage[]>();
+    if (!images.length) return map;
+    map.set(titleKey('Introducción'), images.filter((i) => i.section === 'intro'));
+    arr<any>((project?.state as any)?.chapters, []).forEach((c, idx) => {
+      const n = getChapterNumber(c, idx);
+      const list = images.filter((i) => i.section === `chap-${n}`);
+      const title = s(c?.title, s(c?.chapter_title, '')).trim();
+      if (list.length) for (const t of [title, `Capítulo ${n}`, `Capítulo ${n}: ${title}`]) if (t) map.set(titleKey(t), list);
+    });
+    return map;
+  }, [images, project?.state]);
+
   // Texto "final": el libro reconstruido con las secciones actuales (propuesta,
   // introducción y TODOS los capítulos generados). Antes se elegía el más largo
   // entre esto y el documento maestro guardado, y una instantánea vieja con
@@ -731,9 +764,9 @@ const BookViewer: React.FC<BookViewerProps> = ({ project, onEditSection }) => {
     (format: 'pdf' | 'docx' | 'epub') => {
       // Las librerías de exportación (docx, jspdf, epub) se
       // descargan solo al exportar, no al abrir la app.
-      Promise.all([import('../utils/download'), getDesign(projectForDownload.id)])
-        .then(([{ generatePdf, generateDocx, generateEpub }, design]) =>
-          ({ pdf: generatePdf, docx: generateDocx, epub: generateEpub })[format](projectForDownload, design)
+      Promise.all([import('../utils/download'), getDesign(projectForDownload.id), getImages(projectForDownload.id)])
+        .then(([{ generatePdf, generateDocx, generateEpub }, design, pictures]) =>
+          ({ pdf: generatePdf, docx: generateDocx, epub: generateEpub })[format](projectForDownload, { ...design, images: pictures })
         )
         .catch((e) => {
           console.error('[export] No se pudo exportar el libro', e);
@@ -769,10 +802,23 @@ const BookViewer: React.FC<BookViewerProps> = ({ project, onEditSection }) => {
         headingCountsRef.current.set(base, n);
         const id = n === 1 ? base : `${base}-${n}`;
 
-        return (
+        const heading = (
           <Tag id={id} className="scroll-mt-24">
             {highlightChildren(children ?? null, deferredQuery, markClass, false)}
           </Tag>
+        );
+        const figures = Tag === 'h2' ? imagesByTitle.get(titleKey(titleRaw)) : undefined;
+        if (!figures?.length) return heading;
+        return (
+          <>
+            {heading}
+            {figures.map((f) => (
+              <figure key={f.id}>
+                <img src={f.image} alt={f.caption || 'Ilustración'} className="mx-auto max-h-[60vh]" />
+                {f.caption && <figcaption className="text-center">{f.caption}</figcaption>}
+              </figure>
+            ))}
+          </>
         );
       };
 
@@ -794,7 +840,7 @@ const BookViewer: React.FC<BookViewerProps> = ({ project, onEditSection }) => {
       code: ({ children }) => <code>{children}</code>,
       pre: ({ children }) => <pre>{children}</pre>,
     };
-  }, [deferredQuery, markClass]);
+  }, [deferredQuery, markClass, imagesByTitle]);
 
   const jumpOptions = useMemo(() => toc.filter((t) => t.level <= 3).slice(0, 80), [toc]);
 
@@ -1129,11 +1175,14 @@ const BookViewer: React.FC<BookViewerProps> = ({ project, onEditSection }) => {
                 </div>
               </div>
             ) : (
+              <>
+              {imagesError && <p role="alert" className="mb-4 text-sm text-red-700">{imagesError}</p>}
               <div className={cx(proseCls, "book-content [&_*]:text-inherit [&_a]:no-underline [&_a]:pointer-events-none")}>
                 <ReactMarkdown remarkPlugins={[remarkGfm]} components={mdComponents}>
                   {displayText || 'Aún no hay contenido. Genera propuesta / introducción / capítulos.'}
                 </ReactMarkdown>
               </div>
+              </>
             )}
 
             <div
