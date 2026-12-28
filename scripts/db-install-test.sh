@@ -19,6 +19,7 @@ balances() { psql "$DATABASE_URL" -At -c "select user_id, balance from public.cr
 before=$(balances)
 run supabase/migrations/20261122_credit_consumption.sql
 run supabase/migrations/20261123_refunds.sql
+run supabase/migrations/20261228_book_design.sql
 [ "$before" = "$(balances)" ] || { echo "❌ Re-ejecutar la migración cambió los saldos"; exit 1; }
 
 # Cobros simultáneos: el saldo nunca queda negativo ni se cobra de más.

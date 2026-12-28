@@ -23,3 +23,14 @@ test("en el móvil se lee y se descarga el libro", async ({ page, backend }) => 
   for (const name of ["PDF", "Word", "EPUB"]) await expect(page.getByRole("button", { name, exact: true })).toBeInViewport({ ratio: 1 });
   await noOverflow(page);
 });
+
+test("en el móvil la ventana de portada cabe en la pantalla", async ({ page, backend }) => {
+  backend.withPaidAccount().withBook();
+  await backend.signIn(page);
+  await page.getByRole("button", { name: "Menú" }).click();
+  await page.getByRole("button", { name: "Crear portada" }).click();
+  const box = (await page.getByRole("dialog", { name: "Crear portada" }).boundingBox())!;
+  expect(box.width).toBe(page.viewportSize()!.width);
+  await noOverflow(page);
+  await expectAccessible(page);
+});

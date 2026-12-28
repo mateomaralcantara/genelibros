@@ -1,6 +1,7 @@
 import React, { useMemo } from 'react';
 import type { Project } from '../types';
 import { countWords } from '../utils/helpers';
+import BookDesign from './BookDesign';
 import { FileTextIcon, PlusCircleIcon, SaveIcon, CheckCircleIcon, CircleIcon, RocketIcon } from './Icons';
 
 interface SidebarProps {
@@ -120,6 +121,10 @@ const TableOfContents: React.FC<SidebarProps> = ({
         >
           <PlusCircleIcon className="w-4 h-4" /> Crear Nuevo Libro
         </button>
+
+        <div className="py-2">
+          <BookDesign projectId={activeProjectId} title={activeProject?.title ?? ''} />
+        </div>
 
         <button
           onClick={onSave}

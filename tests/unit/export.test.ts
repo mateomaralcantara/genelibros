@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import { Packer } from "docx";
 import { unzipSync, strFromU8 } from "fflate";
 import { detectLanguage } from "../../utils/exportBook";
+import { DEFAULT_LAYOUT, normalizeLayout } from "../../src/lib/bookDesign";
+import { fitText, readCover } from "../../utils/cover";
 import { buildEpub } from "../../utils/epub";
 import { parseBlocks } from "../../utils/markdownBlocks";
 import { buildDocx, buildExportBook, buildPdf, fileNameFor, markdownToText, pdfText } from "../../utils/download";
@@ -134,5 +136,57 @@ describe("EPUB", () => {
 
   it("el libro para lectores no lleva la propuesta editorial", () => {
     expect(buildExportBook(book(), { proposal: false }).sections.map((s) => s.heading)).not.toContain("Propuesta editorial");
+  });
+});
+
+describe("portada y maquetación", () => {
+  // JPEG mínimo de 2 × 3 px: solo se lee la cabecera.
+  const cover = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/wAALCAADAAIBAREA/9k=";
+  const layout = { ...DEFAULT_LAYOUT, pageSize: "6x9", font: "serif", justify: true, fontSize: 12 } as const;
+
+  it("lee el tamaño de la imagen y rechaza lo que no es JPEG", () => {
+    expect(readCover(cover)).toMatchObject({ width: 2, height: 3 });
+    expect(() => readCover("data:image/jpeg;base64,AAAAAAAAAAAAAAAA")).toThrow(/Vuelve a subirla/);
+  });
+
+  it("PDF: portada primero, tamaño elegido y el índice apunta a las páginas correctas", () => {
+    const pdf = buildPdf(buildExportBook(book()), { cover, layout });
+    const plain = buildPdf(buildExportBook(book()), { cover: null, layout });
+    expect(pdf.getNumberOfPages()).toBe(plain.getNumberOfPages() + 1);
+    expect(pdf.getPageInfo(1).pageContext.mediaBox).toMatchObject({ topRightX: 432, topRightY: 648 });
+    expect(pdf.getPageInfo(3).pageContext.mediaBox).toMatchObject({ topRightX: 432, topRightY: 648 });
+    const first = (d: any) => d.outline.root.children[0].options.pageNumber;
+    expect(first(pdf)).toBe(first(plain) + 1);
+  });
+
+  it("Word: imagen, letra, tamaño de página y justificado", async () => {
+    const zip = unzipSync(new Uint8Array(await Packer.toBuffer(buildDocx(buildExportBook(book()), { cover, layout }))));
+    expect(Object.keys(zip).some((f) => /^word\/media\/.+\.jpe?g$/.test(f))).toBe(true);
+    const xml = strFromU8(zip["word/document.xml"]);
+    expect(xml).toContain('w:w="8640" w:h="12960"');
+    expect(xml).toContain('<w:jc w:val="both"/>');
+    expect(strFromU8(zip["word/styles.xml"])).toContain("Times New Roman");
+  });
+
+  it("EPUB: la portada se declara para la biblioteca del lector", () => {
+    const files = unzipSync(buildEpub({ title: "T", sections: [{ heading: "Uno", markdown: "Hola" }] }, { cover }));
+    expect(files["OEBPS/cover.jpg"]).toEqual(readCover(cover).bytes);
+    const opf = strFromU8(files["OEBPS/content.opf"]);
+    expect(opf).toContain('properties="cover-image"');
+    expect(opf).toContain('<spine toc="ncx"><itemref idref="cover"/>');
+  });
+
+  it("un ajuste guardado que ya no existe vuelve al valor por defecto", () => {
+    expect(normalizeLayout({ pageSize: "toString", fontSize: 99, justify: true })).toEqual({ ...DEFAULT_LAYOUT, justify: true });
+    expect(normalizeLayout(null)).toEqual(DEFAULT_LAYOUT);
+  });
+
+  it("el título de la portada se parte y encoge hasta caber", () => {
+    const measure = (t: string, size: number) => t.length * size * 0.5;
+    const fit = fitText(measure, "Un título bastante largo para una portada pequeña", 600, 300, 190);
+    expect(fit.lines.join(" ")).toBe("Un título bastante largo para una portada pequeña");
+    expect(fit.lines.every((l) => measure(l, fit.size) <= 600)).toBe(true);
+    expect(fit.lines.length * fit.size * 1.15).toBeLessThanOrEqual(300);
+    expect(fitText(measure, "", 600, 300, 190).lines).toEqual([]);
   });
 });

@@ -495,3 +495,37 @@ begin
   if exists (select 1 from public.credit_ledger group by user_id having sum(delta) <> sum(remaining)) then raise exception 'Movimientos descuadrados'; end if;
 end $$;
 select 'REEMBOLSOS OK';
+
+-- Portada y maquetación: solo el dueño del libro, y solo imágenes JPEG.
+do $$
+declare
+  u uuid := '7b7b7b7b-0000-4000-8000-000000000001';
+  other uuid := '7b7b7b7b-0000-4000-8000-000000000002';
+  p uuid;
+  n int;
+begin
+  insert into auth.users(id, email) values (u, 'portada@example.com'), (other, 'otro@example.com');
+  insert into public.projects(user_id, title) values (u, 'Con portada') returning id into p;
+  set local role authenticated;
+  perform set_config('request.jwt.claim.role', 'authenticated', true);
+  perform set_config('request.jwt.claim.sub', u::text, true);
+  insert into public.project_design(project_id, cover) values (p, 'data:image/jpeg;base64,AAAA');
+  begin
+    update public.project_design set cover = 'https://example.com/a.jpg' where project_id = p;
+    raise exception 'Aceptó una portada que no es JPEG';
+  exception when check_violation then null; end;
+  perform set_config('request.jwt.claim.sub', other::text, true);
+  select count(*) into n from public.project_design;
+  if n <> 0 then raise exception 'Otro usuario ve la portada'; end if;
+  update public.project_design set cover = null where project_id = p;
+  get diagnostics n = row_count;
+  if n <> 0 then raise exception 'Otro usuario cambió la portada'; end if;
+  begin
+    insert into public.project_design(project_id) values (p);
+    raise exception 'Otro usuario creó un diseño en un libro ajeno';
+  exception when insufficient_privilege then null; end;
+  reset role;
+  delete from public.projects where id = p;
+  if exists (select 1 from public.project_design where project_id = p) then raise exception 'La portada sobrevivió al libro'; end if;
+end $$;
+select 'PORTADA OK';

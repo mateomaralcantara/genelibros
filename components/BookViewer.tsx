@@ -1,6 +1,7 @@
 import React, { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import ReactMarkdown, { type Components } from 'react-markdown';
 import remarkGfm from 'remark-gfm';
+import { getDesign } from '../src/data/designRepo';
 import type { Project } from '../types';
 import { countWords } from '../utils/helpers';
 import { FileDownIcon } from './Icons';
@@ -730,9 +731,9 @@ const BookViewer: React.FC<BookViewerProps> = ({ project, onEditSection }) => {
     (format: 'pdf' | 'docx' | 'epub') => {
       // Las librerías de exportación (docx, jspdf, epub) se
       // descargan solo al exportar, no al abrir la app.
-      import('../utils/download')
-        .then(({ generatePdf, generateDocx, generateEpub }) =>
-          ({ pdf: generatePdf, docx: generateDocx, epub: generateEpub })[format](projectForDownload)
+      Promise.all([import('../utils/download'), getDesign(projectForDownload.id)])
+        .then(([{ generatePdf, generateDocx, generateEpub }, design]) =>
+          ({ pdf: generatePdf, docx: generateDocx, epub: generateEpub })[format](projectForDownload, design)
         )
         .catch((e) => {
           console.error('[export] No se pudo exportar el libro', e);

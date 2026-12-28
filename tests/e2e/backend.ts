@@ -26,6 +26,7 @@ export class Backend {
     sections: [],
     section_versions: [],
     master_documents: [],
+    project_design: [],
     payment_orders: [],
     credit_ledger: [],
     credit_balances: [],
