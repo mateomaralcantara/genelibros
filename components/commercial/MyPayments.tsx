@@ -5,8 +5,12 @@ import {
   PAYMENT_STATUS_LABELS,
   cancelPaymentOrder,
   getMyCreditBalance,
+  getMyCreditStatus,
+  listMyCreditMovements,
   listMyPayments,
   reportTransfer,
+  type CreditMovement,
+  type CreditStatus,
   type PaymentOrder,
 } from "../../src/data/paymentsRepo";
 
@@ -39,10 +43,14 @@ const PendingTransfer: React.FC<{ p: PaymentOrder; onChange: () => void }> = ({ 
 const MyPayments: React.FC = () => {
   const [items, setItems] = useState<PaymentOrder[] | null>(null);
   const [balance, setBalance] = useState<number | null>(null);
+  const [credits, setCredits] = useState<CreditStatus | null>(null);
+  const [movements, setMovements] = useState<CreditMovement[]>([]);
   const [error, setError] = useState<string | null>(null);
   const load = useCallback(() => {
-    Promise.all([listMyPayments(), getMyCreditBalance()])
-      .then(([p, b]) => {
+    Promise.all([listMyPayments(), getMyCreditBalance(), getMyCreditStatus(), listMyCreditMovements()])
+      .then(([p, b, c, m]) => {
+        setCredits(c);
+        setMovements(m);
         setItems(p);
         setBalance(b);
       })
@@ -56,6 +64,11 @@ const MyPayments: React.FC = () => {
       <div className="mt-4 inline-block rounded-2xl border border-amber-400/30 bg-amber-500/10 px-5 py-3">
         <div className="text-[10px] font-black uppercase tracking-widest text-amber-200">Saldo de créditos</div>
         <div className="text-3xl font-black text-white">{balance == null ? "…" : balance.toLocaleString("es-DO")}</div>
+        {credits?.next_expiry ? (
+          <div className="mt-1 text-xs text-amber-100">
+            {credits.expiring.toLocaleString("es-DO")} son de tu suscripción; los próximos caducan el {new Date(credits.next_expiry).toLocaleDateString("es-DO")}.
+          </div>
+        ) : null}
       </div>
       {error && <div className="mt-4 text-sm text-red-300">{error}</div>}
       {items && !items.length && <p className="mt-6 text-sm text-slate-400">Todavía no tienes pagos.</p>}
@@ -82,6 +95,20 @@ const MyPayments: React.FC = () => {
           </li>
         ))}
       </ul>
+      {movements.length > 0 && (
+        <>
+          <h3 className="mt-8 text-lg font-black text-white">Movimientos de créditos</h3>
+          <ul className="mt-3 divide-y divide-slate-800 rounded-xl border border-slate-800 bg-slate-900 text-sm">
+            {movements.map((m) => (
+              <li key={m.id} className="flex items-center gap-4 px-4 py-2">
+                <span className="text-slate-200">{m.reason}</span>
+                <span className="ml-auto text-xs text-slate-500">{new Date(m.created_at).toLocaleString("es-DO")}</span>
+                <span className={`w-16 text-right font-black ${m.delta > 0 ? "text-emerald-300" : "text-slate-300"}`}>{m.delta > 0 ? "+" : ""}{m.delta.toLocaleString("es-DO")}</span>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
     </div>
   );
 };

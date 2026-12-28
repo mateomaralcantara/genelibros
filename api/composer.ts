@@ -103,6 +103,7 @@ import { guardPaidRequest } from '../src/server/request-guard.js';
 import { enforceQuota } from '../src/server/rate-limit.js';
 import { skillForPhase, composeSkillBlock } from '../src/lib/skills/index.js';
 import { assertFreePlanAllows, countWordsDeep, recordFreePlanUsage } from '../src/server/free-plan.js';
+import { chargeCredits, composerCreditOperation, releaseCredits, settleCredits, type CreditCharge } from '../src/server/credits.js';
 
 /**
  * Vercel Serverless Function: POST /api/composer
@@ -731,6 +732,7 @@ export default async function handler(req: Record<string, unknown>, res: any) {
   const apiKey = process.env.GEMINI_API_KEY;
   if (!apiKey) return res.status(500).json({ error: 'Missing GEMINI_API_KEY in server env' });
 
+  let charge: CreditCharge | null = null;
   try {
     // Protege el endpoint: solo usuarios autenticados o workers con secreto.
     const principal = await requireUserOrWorker(req);
@@ -765,6 +767,12 @@ export default async function handler(req: Record<string, unknown>, res: any) {
       await assertFreePlanAllows(principal.userId, getAction(task));
       await enforceQuota(principal, 'composer');
       freePlanUserId = principal.userId;
+    }
+
+    // Créditos: se cobra antes de generar y se devuelve si no hay resultado.
+    if (!freePlanUserId) {
+      const op = composerCreditOperation(getAction(task), task?.chapter_number ?? task?.chapterNumber);
+      charge = await chargeCredits(principal, op.operation, { projectId: op.known ? state?.project_id : null, chapter: op.chapter });
     }
 
     const requestedModel = normalizeRequestedModel(body?.model || 'gemini-3.1-flash-lite');
@@ -828,6 +836,8 @@ export default async function handler(req: Record<string, unknown>, res: any) {
         text
       );
 
+      await settleCredits(charge);
+      charge = null;
       return res.status(200).json(result);
     }
 
@@ -939,6 +949,8 @@ export default async function handler(req: Record<string, unknown>, res: any) {
     });
     if (invalid) return res.status(502).json({error: 'El modelo no entregó el índice completo con títulos editoriales. Se conservó el proyecto; la redacción no se ha iniciado.'});
     if (freePlanUserId) await recordFreePlanUsage(freePlanUserId, countWordsDeep(parsed?.project_state_updated));
+    await settleCredits(charge);
+    charge = null;
     return res.status(200).json(parsed);
   } catch (e_: unknown) {
     const e = e_ as ErrorLike;
@@ -956,5 +968,8 @@ export default async function handler(req: Record<string, unknown>, res: any) {
     }
 
     return res.status(statusCode).json({ error: msg, code: e?.code });
+  } finally {
+    // Sin resultado entregado (error, respuesta inválida...): se devuelven.
+    await releaseCredits(charge);
   }
 }

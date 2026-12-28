@@ -1,6 +1,7 @@
 import type { ErrorLike } from "../../lib/error-like.js";
 import { createClient } from "@supabase/supabase-js";
 import { guardPaidRequest, respondGuardError } from "../request-guard.js";
+import { asCreditError } from "../credits.js";
 
 export const maxDuration = 60;
 
@@ -329,7 +330,7 @@ export default async function handler(req: any, res: any) {
         "Auditoría durable encolada. El worker procesará un capítulo por tick.",
     });
   } catch (error_: unknown) {
-    const error = error_ as ErrorLike;
+    const error = asCreditError(error_) as ErrorLike;
     const status = Number(error?.statusCode || 500) || 500;
 
     return res.status(status).json({

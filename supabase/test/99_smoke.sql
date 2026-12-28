@@ -304,3 +304,137 @@ begin
   reset role;
 end $$;
 select 'FREE PLAN OK';
+
+-- ---------- Consumo de créditos (20261122) ----------
+-- 88…: compró CREDITS_275 + CREDITS_100 (375 créditos) en la prueba de pagos.
+do $$
+declare
+  u uuid := '88888888-8888-8888-8888-888888888888'; u2 uuid := '99999999-9999-9999-9999-999999999999';
+  p uuid; p2 uuid; j uuid; r jsonb; r2 jsonb; n int; b int; i int; t text; v_pay uuid; e1 timestamptz; e2 timestamptz;
+begin
+  perform set_config('request.jwt.claim.role', '', true);
+  perform set_config('request.jwt.claim.sub', '', true);
+  insert into public.projects(user_id, title) values (u, 'Libro A') returning id into p;
+  insert into public.projects(user_id, title) values (u, 'Libro B') returning id into p2;
+
+  -- Sin compras (o del equipo): no se descuenta nada.
+  r := public.credit_charge('44444444-4444-4444-4444-444444444444', 'CHAPTER', null, 1);
+  if (r->>'metered')::boolean then raise exception 'Se cobró a una cuenta sin compras'; end if;
+  r := public.credit_charge('66666666-6666-6666-6666-666666666666', 'CHAPTER', null, 1);
+  if (r->>'metered')::boolean then raise exception 'Se cobró al equipo'; end if;
+
+  -- Un libro nuevo de 12 capítulos cuesta exactamente 150.
+  r := public.credit_charge(u, 'OUTLINE', p);      perform public.credit_settle((r->>'charge_id')::uuid);
+  r := public.credit_charge(u, 'PROPOSAL', p);     perform public.credit_settle((r->>'charge_id')::uuid);
+  r := public.credit_charge(u, 'INTRODUCTION', p); perform public.credit_settle((r->>'charge_id')::uuid);
+  for i in 1..12 loop
+    r := public.credit_charge(u, 'CHAPTER', p, i); perform public.credit_settle((r->>'charge_id')::uuid);
+  end loop;
+  select balance into b from public.credit_balances where user_id = u;
+  if b <> 375 - 150 then raise exception 'Saldo tras un libro: %', b; end if;
+
+  -- Regenerar cuesta como reescritura; un fallo lo devuelve una sola vez.
+  r := public.credit_charge(u, 'CHAPTER', p, 3);
+  if (r->>'cost')::int <> 20 then raise exception 'Regenerar costó %', r->>'cost'; end if;
+  if not public.credit_release((r->>'charge_id')::uuid) then raise exception 'No se devolvió'; end if;
+  if public.credit_release((r->>'charge_id')::uuid) then raise exception 'Se devolvió dos veces'; end if;
+  select balance into b from public.credit_balances where user_id = u;
+  if b <> 225 then raise exception 'Saldo tras devolver: %', b; end if;
+  -- Un cargo firme no se puede devolver con credit_release.
+  r := public.credit_charge(u, 'AGENT'); perform public.credit_settle((r->>'charge_id')::uuid);
+  if public.credit_release((r->>'charge_id')::uuid) then raise exception 'Se devolvió un cargo firme'; end if;
+
+  -- El proyecto de otro usuario no da derecho al tope del libro.
+  r := public.credit_charge(u, 'CHAPTER', '22222222-2222-2222-2222-222222222222', 1);
+  if (r->>'cost')::int <> 25 then raise exception 'Proyecto ajeno: %', r->>'cost'; end if;
+  perform public.credit_release((r->>'charge_id')::uuid);
+
+  -- Trabajo largo: se cobra al encolar; vuelve si fracasa; reanudarlo lo cobra otra vez.
+  insert into public.research_jobs(user_id, project_id, chapter_number, topic, status, idempotency_key) values (u, p2, 1, 't', 'QUEUED', 'cr-1') returning id into j;
+  select balance into b from public.credit_balances where user_id = u;
+  if b <> 184 then raise exception 'Investigación encolada: %', b; end if;
+  update public.research_jobs set status = 'RUNNING' where id = j;
+  update public.research_jobs set status = 'QUEUED' where id = j;
+  update public.research_jobs set status = 'RUNNING' where id = j;
+  update public.research_jobs set status = 'DEAD_LETTER' where id = j;
+  select balance into b from public.credit_balances where user_id = u;
+  if b <> 224 then raise exception 'Investigación fracasada: %', b; end if;
+  update public.research_jobs set status = 'QUEUED' where id = j;
+  select balance into b from public.credit_balances where user_id = u;
+  if b <> 184 then raise exception 'Investigación reanudada: %', b; end if;
+
+  -- Cancelar antes de empezar devuelve; después de empezar, no.
+  insert into public.generation_jobs(user_id, project_id, job_type, status) values (u, p2, 'OS4_FULL_BOOK', 'QUEUED') returning id into j;
+  select balance into b from public.credit_balances where user_id = u;
+  if b <> 34 then raise exception 'Libro completo: %', b; end if;
+  update public.generation_jobs set status = 'CANCELLED' where id = j;
+  select balance into b from public.credit_balances where user_id = u;
+  if b <> 184 then raise exception 'Cancelado sin empezar: %', b; end if;
+  insert into public.generation_jobs(user_id, project_id, job_type, status) values (u, p2, 'OS4_FULL_BOOK', 'QUEUED') returning id into j;
+  update public.generation_jobs set status = 'RUNNING' where id = j;
+  update public.generation_jobs set status = 'CANCELLED' where id = j;
+  select balance into b from public.credit_balances where user_id = u;
+  if b <> 34 then raise exception 'Cancelado a medias: %', b; end if;
+
+  -- Sin saldo: ni cobro ni trabajo.
+  begin
+    insert into public.research_jobs(user_id, project_id, topic, status, idempotency_key) values (u, p2, 't2', 'QUEUED', 'cr-2');
+    raise exception 'Se encoló sin saldo';
+  exception when sqlstate 'PT402' then null; end;
+  select count(*) into n from public.research_jobs where idempotency_key = 'cr-2';
+  if n <> 0 then raise exception 'Quedó un trabajo sin pagar'; end if;
+
+  -- Una función que murió a medias: el siguiente cobro la devuelve.
+  r := public.credit_charge(u, 'REWRITE');
+  update public.credit_charges set created_at = now() - interval '20 minutes' where id = (r->>'charge_id')::uuid;
+  r2 := public.credit_charge(u, 'AGENT');
+  if (r2->>'balance')::int <> 33 then raise exception 'Cargo abandonado: %', r2; end if;
+
+  -- Suscripción: caduca al mes; renovar antes suma otro mes; se gasta primero.
+  insert into auth.users(id) values (u2) on conflict do nothing;
+  insert into public.payment_orders(user_id, purpose, amount, currency, provider, idempotency_key, catalog_code, credits)
+  values (u2, 'SUBSCRIPTION', 25, 'USD', 'PAYPAL', 'PAYPAL:sub1', 'SUB_AUTOR_INICIAL', 300) returning id into v_pay;
+  perform public.record_provider_payment(v_pay, 'PAYPAL', 'CAP-S1', 25, 'USD');
+  select expires_at into e1 from public.credit_ledger where payment_order_id = v_pay;
+  if e1 is null or e1 <> now() + interval '1 month' then raise exception 'Caducidad: %', e1; end if;
+  insert into public.payment_orders(user_id, purpose, amount, currency, provider, idempotency_key, catalog_code, credits)
+  values (u2, 'SUBSCRIPTION', 25, 'USD', 'PAYPAL', 'PAYPAL:sub2', 'SUB_AUTOR_INICIAL', 300) returning id into v_pay;
+  perform public.record_provider_payment(v_pay, 'PAYPAL', 'CAP-S2', 25, 'USD');
+  select expires_at into e2 from public.credit_ledger where payment_order_id = v_pay;
+  if e2 <> e1 + interval '1 month' then raise exception 'Renovación: %', e2; end if;
+  perform public.admin_adjust_credits(u2, 50, 'Cortesía');
+  r := public.credit_charge(u2, 'RESEARCH');
+  select remaining into n from public.credit_ledger where user_id = u2 and expires_at = e1;
+  if n <> 260 then raise exception 'No se gastó primero lo que caduca: %', n; end if;
+  -- Caducan los dos meses: quedan solo los 50 sin caducidad.
+  update public.credit_ledger set expires_at = now() - interval '1 day' where user_id = u2 and expires_at is not null;
+  select balance into b from public.credit_balances where user_id = u2;
+  if b <> 50 then raise exception 'Saldo tras caducar: %', b; end if;
+  -- Si falla algo cobrado antes de caducar, lo devuelto (y solo eso) se puede usar.
+  perform public.credit_release((r->>'charge_id')::uuid);
+  select balance into b from public.credit_balances where user_id = u2;
+  if b <> 90 then raise exception 'Devolución tras caducar: %', b; end if;
+
+  -- El libro de movimientos cuadra siempre con los lotes.
+  select count(*) into n from (select user_id from public.credit_ledger group by user_id having sum(delta) <> sum(remaining)) x;
+  if n <> 0 then raise exception 'Movimientos descuadrados en % usuarios', n; end if;
+
+  -- El cliente no puede tocar créditos ni crear trabajos por su cuenta.
+  set local role authenticated;
+  perform set_config('request.jwt.claim.role', 'authenticated', true);
+  perform set_config('request.jwt.claim.sub', u::text, true);
+  foreach t in array array[
+    format('select public.credit_release(%L)', r2->>'charge_id'),
+    format('select public.credit_refund(%L)', r2->>'charge_id'),
+    format('select public.admin_adjust_credits(%L, 1000, %L)', u, 'x'),
+    format('insert into public.generation_jobs(user_id, project_id, job_type, status) values (%L, %L, %L, %L)', u, p2, 'OS4_FULL_BOOK', 'QUEUED')] loop
+    begin
+      execute t;
+      raise exception 'El cliente pudo ejecutar: %', t;
+    exception when insufficient_privilege then null; end;
+  end loop;
+  r := public.my_credit_status();
+  if (r->>'balance')::int <> 33 or not (r->>'metered')::boolean then raise exception 'my_credit_status: %', r; end if;
+  reset role;
+end $$;
+select 'CREDITS OK';

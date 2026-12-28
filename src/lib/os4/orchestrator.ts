@@ -698,6 +698,7 @@ export async function runOs4Chapter(
   const stateForComposer: Record<string, unknown> = JSON.parse(
     JSON.stringify(project.state || {})
   );
+  stateForComposer.project_id = project.id;
   stateForComposer.research_context =
     profile?.research_bundle?.compiled_context || "";
   stateForComposer.author_dna = profile?.author_dna || null;

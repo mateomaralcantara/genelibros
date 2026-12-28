@@ -26,6 +26,13 @@ test("ACCESS_GATE: acceso aprobado antes de cuota, y todo endpoint que llama a u
   before(lf("api/composer.ts"), "requireUserOrWorker(req)", "guardPaidRequest(principal", "identidad antes que guardia");
 });
 
+test("CRÉDITOS: todo endpoint síncrono con modelo cobra antes de generar; bootstrap exige acceso antes de encolar", () => {
+  before(lf("api/composer.ts"), "charge = await chargeCredits(", "new GoogleGenAI(", "composer cobra antes");
+  before(lf("api/os4.ts"), "charge = await chargeCredits(", "await generateJson({", "os4 cobra antes");
+  before(lf("src/server/vercel-handlers/manuscript-audit.ts"), "charge = await chargeCredits(", "await auditManuscript({", "auditoría cobra antes");
+  before(lf("src/server/vercel-handlers/provenance-bootstrap.ts"), "await guardPaidRequest(", "...(await authorizeAndQueue(", "guardia antes de encolar");
+});
+
 test("PROJECT_SETUP: el proyecto pertenece al usuario autenticado y nace con el estado inicializado", () => {
   const repo = lf("src/data/repo.ts");
   const fn = repo.slice(repo.indexOf("export async function createProject"), repo.indexOf("export async function updateProject"));

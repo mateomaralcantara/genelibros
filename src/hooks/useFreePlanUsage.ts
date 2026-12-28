@@ -32,8 +32,13 @@ export function useFreePlanUsage(enabled: boolean): FreePlanUsage {
   return { used, max, loaded, refresh: () => void refresh().catch(() => undefined) };
 }
 
+/** La cuenta es de pago pero no le alcanza el saldo. */
+export function isCreditsError(error: unknown): boolean {
+  return (error as Record<string, unknown>)?.code === "CREDITS_INSUFFICIENT";
+}
+
 /** Errores del servidor que piden pasar a un plan de pago. */
 export function isUpgradeError(error: unknown): boolean {
   const code = (error as Record<string, unknown>)?.code;
-  return code === "FREE_PLAN_UPGRADE" || code === "FREE_PLAN_LIMIT" || code === "ACCESS_NOT_APPROVED";
+  return code === "FREE_PLAN_UPGRADE" || code === "FREE_PLAN_LIMIT" || code === "ACCESS_NOT_APPROVED" || isCreditsError(error);
 }

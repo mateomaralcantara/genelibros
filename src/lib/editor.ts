@@ -602,6 +602,7 @@ export function compactStateForComposer(project: Project, maxMasterChars: number
   const md = ((project as { master_document?: unknown }).master_document as AnyRecord) ?? {};
   return {
     ...st,
+    project_id: project.id, // el servidor lo usa para el tope de créditos por libro
     dashboard: dash,
     master_document: {
       title: ensureString((md as Record<string, unknown>).title, ""),

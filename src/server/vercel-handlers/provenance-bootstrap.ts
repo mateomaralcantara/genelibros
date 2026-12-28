@@ -1,6 +1,8 @@
 import type { ErrorLike } from "../../lib/error-like.js";
 import crypto from "node:crypto";
 import { createClient } from "@supabase/supabase-js";
+import { guardPaidRequest } from "../request-guard.js";
+import { asCreditError } from "../credits.js";
 
 const SUPABASE_URL =
   process.env.SUPABASE_URL ||
@@ -417,6 +419,8 @@ async function authorizeAndQueue(
 
     if(error) {
       if(String(error?.code || "")==="23505") continue;
+      // Saldo agotado a mitad del lote: se conserva lo ya encolado.
+      if(String(error?.code || "")==="PT402" && created.length) break;
       throw error;
     }
     if(data) created.push(data);
@@ -639,6 +643,11 @@ export default async function handler(req:any,res:any) {
     const projectId=String(req.body?.project_id || "").trim();
     if(!projectId) return res.status(400).json({ok:false,error:"project_id requerido."});
 
+    // Encolar investigación gasta IA: mismo acceso y cuota que /api/research-jobs.
+    if(action==="resume_budget_stopped" || action==="authorize_and_queue") {
+      await guardPaidRequest({kind:"user",userId:String(user.id)},"jobs");
+    }
+
     if(action==="plan") {
       const plan=await buildPlan(db,user.id,projectId);
       const row=await persist(db,user.id,projectId,"LEGACY_BOOTSTRAP_PLAN",plan);
@@ -684,8 +693,8 @@ if(action==="authorize_and_queue") {
 
     return res.status(400).json({ok:false,error:"Acción Legacy Bootstrap no soportada."});
   } catch(error_: unknown) {
-    const error = error_ as ErrorLike;
-    return res.status(Number(error?.status || 500)).json({
+    const error = asCreditError(error_) as ErrorLike;
+    return res.status(Number(error?.statusCode || error?.status || 500)).json({
       ok:false,
       error:String(error?.message || error),
     });

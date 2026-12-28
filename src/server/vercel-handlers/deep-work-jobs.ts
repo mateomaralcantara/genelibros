@@ -1,6 +1,7 @@
 import type { ErrorLike } from "../../lib/error-like.js";
 import { createClient } from "@supabase/supabase-js";
 import { guardPaidRequest, respondGuardError } from "../request-guard.js";
+import { asCreditError } from "../credits.js";
 
 export const maxDuration = 60;
 type AnyRow = Record<string, any>;
@@ -220,7 +221,7 @@ export default async function handler(req: any, res: any) {
     if (error) throw error;
     return res.status(202).json({ ok: true, reused: false, job });
   } catch (error_: unknown) {
-    const error = error_ as ErrorLike;
+    const error = asCreditError(error_) as ErrorLike;
     return res.status(Number(error?.statusCode || 500)).json({ ok: false, error: String(error?.message || error) });
   }
 }

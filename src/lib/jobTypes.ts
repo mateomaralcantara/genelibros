@@ -24,10 +24,3 @@ export type GenerationJob = {
   started_at?: string | null;
   finished_at?: string | null;
 };
-
-export type CreateChapterJobInput = {
-  projectId: string;
-  chapterNumber: number;
-  targetWords: number;
-  model?: string;
-};

@@ -1,5 +1,7 @@
 # Parche para App.tsx
 
+> **Obsoleto.** Desde `20261122_credit_consumption.sql` el navegador no puede crear trabajos en `generation_jobs` (saltaba el acceso, la cuota y los créditos) y `createChapterGenerationJob` ya no existe.
+
 ## 1. Importa el cliente de jobs
 
 ```ts
