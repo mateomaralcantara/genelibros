@@ -5,6 +5,7 @@ import { createPortal } from "react-dom";
 import { MAX_IMAGES, type BookDesign, type BookImage } from "../src/lib/bookDesign";
 import { useDialog } from "../src/hooks/useDialog";
 import { canvasToCover, COVER_LIMITS, drawCover, IMAGE_LIMITS, imageFileToJpeg, PALETTES, TEMPLATES, type CoverOptions } from "../utils/cover";
+import { isBoolean, useStored } from "../src/hooks/useStored";
 import type { DesignDialog, SectionOption } from "./BookDesign";
 import LayoutEditor from "./LayoutEditor";
 
@@ -28,6 +29,7 @@ const TITLES = { create: "Crear portada", upload: "Subir portada", images: "Imá
 const BookDesignDialogs: React.FC<Props> = ({ kind, title, design, sections, loadImages, onClose, onSave, onSaveImages }) => {
   const ref = useDialog<HTMLDivElement>(onClose);
   const [busy, setBusy] = useState(false);
+  const [large, setLarge] = useStored("largeDialog", false, isBoolean);
   const [error, setError] = useState<string | null>(null);
 
   const run = async (work: () => Promise<void>) => {
@@ -45,14 +47,17 @@ const BookDesignDialogs: React.FC<Props> = ({ kind, title, design, sections, loa
   // Fuera del menú lateral: en el móvil su contenedor limitaría la ventana.
   return createPortal(
     <div ref={ref} role="dialog" aria-modal="true" aria-label={TITLES[kind]} className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-3">
-      <div className={`max-h-[94vh] w-full overflow-y-auto rounded-2xl border border-slate-700 bg-slate-900 p-5 text-slate-100 shadow-2xl ${kind === "layout" ? "max-w-6xl" : "max-w-3xl"}`}>
+      <div className={`w-full overflow-y-auto rounded-2xl border border-slate-700 bg-slate-900 p-5 text-slate-100 shadow-2xl ${large ? "h-[97vh] max-w-none" : `max-h-[94vh] ${kind === "layout" ? "max-w-6xl" : "max-w-3xl"}`}`}>
         <div className="flex items-start justify-between gap-4">
           <h2 className="text-xl font-black text-white">{TITLES[kind]}</h2>
-          <button type="button" onClick={onClose} aria-label="Cerrar" className="text-2xl leading-none text-slate-400 hover:text-white">×</button>
+          <div className="flex shrink-0 items-center gap-3">
+            <button type="button" aria-label={large ? "Reducir ventana" : "Agrandar ventana"} onClick={() => setLarge(!large)} className="hidden rounded-lg bg-slate-800 px-3 py-1.5 text-xs font-bold text-slate-100 hover:bg-slate-700 sm:block">{large ? "Reducir" : "Agrandar"}</button>
+            <button type="button" onClick={onClose} aria-label="Cerrar" className="text-2xl leading-none text-slate-400 hover:text-white">×</button>
+          </div>
         </div>
         {kind === "create" && <CreateCover {...body} />}
         {kind === "upload" && <UploadCover {...body} />}
-        {kind === "layout" && <LayoutEditor title={title} initial={design.layout} busy={busy} onSave={(layout) => body.save(() => ({ layout }))} />}
+        {kind === "layout" && <LayoutEditor large={large} title={title} initial={design.layout} busy={busy} onSave={(layout) => body.save(() => ({ layout }))} />}
         {kind === "images" && <Images sections={sections} load={loadImages} busy={busy} setError={setError} save={(before, after) => run(() => onSaveImages(before, after))} />}
         {error && <p role="alert" className="mt-3 text-sm text-red-300">{error}</p>}
       </div>

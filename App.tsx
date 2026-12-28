@@ -62,6 +62,10 @@ import { useCreditStatus } from "./src/hooks/useCreditStatus";
 import { CreditsBanner, FREE_PLAN_UPGRADE_TEXT, FreePlanBanner, FreePlanTeaser, UpgradeModal } from "./components/FreePlan";
 import { listCatalog } from "./src/data/pricingRepo";
 import { cheapestPaidPlans, type CatalogItem } from "./src/lib/commercial/pricing";
+import ResizeHandle from "./components/ResizeHandle";
+import ViewBar, { isZoom } from "./components/ViewBar";
+import { useFocusMode } from "./src/hooks/useFocusMode";
+import { isBetween, isBoolean, useStored } from "./src/hooks/useStored";
 import { REGENERATE_CONFIRM_MESSAGE, generatedProgress, isBookComplete, sectionIsGenerated } from "./src/lib/bookCompletion";
 import {
   persistProjectMeta,
@@ -91,6 +95,8 @@ const MAX_MASTER_CHARS_TO_SEND = 70_000; // balance: contexto amplio sin reventa
 const CheckoutDialog = lazy(() => import("./components/commercial/CheckoutDialog"));
 
 // Lo que un visitante escribió antes de registrarse, para recuperarlo al entrar.
+/** Ancho del menú lateral, en píxeles. */
+const MENU = { min: 220, max: 640, initial: Math.min(480, Math.max(280, Math.round(window.innerWidth / 4))) };
 const PENDING_IDEA_KEY = "genelibros.pendingIdea";
 function savePendingIdea(text: string) {
   try {
@@ -201,6 +207,11 @@ const App: React.FC = () => {
   const [signupOpen, setSignupOpen] = useState(linkFailed);
   // Menú lateral en pantallas pequeñas.
   const [menuOpen, setMenuOpen] = useState(false);
+  const [menuHidden, setMenuHidden] = useStored("menuHidden", false, isBoolean);
+  const [menuWidth, setMenuWidth] = useStored("menuWidth", MENU.initial, isBetween(MENU.min, MENU.max));
+  const [zoom, setZoom] = useStored<number>("zoom", 100, isZoom);
+  const { focus, toggle: toggleFocus } = useFocusMode();
+  const menuGone = menuHidden || focus;
   // Portada, imágenes y maquetación elegidas antes de crear el libro.
   const [draft, setDraft] = useState<DraftDesign>(EMPTY_DRAFT);
   const draftRef = useRef(draft);
@@ -990,7 +1001,8 @@ const targetWords =
         <aside
           id="menu-lateral"
           aria-label="Biblioteca y ajustes"
-          className={`${menuOpen ? "fixed inset-y-0 left-0 z-40 flex w-[85vw] max-w-sm" : "hidden"} h-full flex-col border-r border-slate-800 bg-slate-900 md:static md:z-auto md:flex md:w-1/4 md:min-w-[280px]`}
+          className={`${menuOpen ? "fixed inset-y-0 left-0 z-40 flex w-[85vw] max-w-sm" : "hidden"} h-full flex-col border-r border-slate-800 bg-slate-900 md:static md:z-auto md:max-w-[50vw] ${menuGone ? "md:hidden" : "md:flex"} md:w-[var(--menu-w)] shrink-0`}
+          style={{ "--menu-w": `${menuWidth}px` } as React.CSSProperties}
         >
           <div className="p-4 border-b border-slate-800">
             <div className="flex items-center gap-3">
@@ -1092,23 +1104,23 @@ const targetWords =
             </SideMenu>
           </div>
         </aside>
+        {!menuGone && <ResizeHandle label="Ancho del menú" controls="menu-lateral" value={menuWidth} min={MENU.min} max={MENU.max} initial={MENU.initial} onChange={setMenuWidth} />}
 
         <main className="flex-1 min-w-0 min-h-0 flex flex-col bg-slate-950">
-          <div className="flex shrink-0 items-center gap-3 border-b border-slate-800 bg-slate-900 px-3 py-2 md:hidden">
-            <button
-              type="button"
-              onClick={() => setMenuOpen(true)}
-              aria-expanded={menuOpen}
-              aria-controls="menu-lateral"
-              className="rounded-lg bg-slate-800 px-3 py-2 text-sm font-black text-white"
-            >
-              ☰ Menú
-            </button>
-            <span className="truncate text-sm font-bold text-slate-200">{activeProject?.title ?? "BestSeller"}</span>
-          </div>
-          {isFreePlan && <FreePlanBanner usage={freeUsage} onUpgrade={() => setCommercialView("services")} />}
-          {!isFreePlan && credits.status && <CreditsBanner balance={credits.status.balance} onBuy={() => setCommercialView("services")} />}
-          {activeProject && (
+          <ViewBar
+            title={activeProject?.title ?? "BestSeller"}
+            menuOpen={menuOpen}
+            onOpenMenu={() => setMenuOpen(true)}
+            menuHidden={menuHidden}
+            onToggleMenu={() => setMenuHidden(!menuHidden)}
+            zoom={zoom}
+            onZoom={setZoom}
+            focus={focus}
+            onFocus={toggleFocus}
+          />
+          {!focus && isFreePlan && <FreePlanBanner usage={freeUsage} onUpgrade={() => setCommercialView("services")} />}
+          {!focus && !isFreePlan && credits.status && <CreditsBanner balance={credits.status.balance} onBuy={() => setCommercialView("services")} />}
+          {activeProject && !focus && (
             <div className="shrink-0 bg-slate-900 border-b border-slate-800 flex">
               <button
                 onClick={() => setViewMode("plan")}
@@ -1147,6 +1159,7 @@ const targetWords =
 
           <div className="relative flex-1 min-h-0 overflow-y-auto">
             <Suspense fallback={<ViewLoading />}>
+            <div className="h-full" style={{ zoom: zoom / 100 }}>
             {activeProject ? (
               viewMode === "plan" ? (
                 <div className="min-h-full bg-slate-950">
@@ -1200,6 +1213,7 @@ const targetWords =
                 />
               </div>
             )}
+            </div>
 
             {error && (
               <div role="alert" className="pointer-events-none absolute bottom-4 left-1/2 -translate-x-1/2 bg-red-500/15 border border-red-500/30 text-red-200 px-4 py-2 rounded text-sm">
