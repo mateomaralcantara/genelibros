@@ -4,14 +4,18 @@ import React, { useCallback, useEffect, useState } from "react";
 import {
   PAYMENT_STATUS_LABELS,
   cancelPaymentOrder,
+  cancelSubscription,
   getMyCreditBalance,
   getMyCreditStatus,
   listMyCreditMovements,
   listMyPayments,
+  listMySubscriptions,
   reportTransfer,
+  subscriptionPortalUrl,
   type CreditMovement,
   type CreditStatus,
   type PaymentOrder,
+  type Subscription,
 } from "../../src/data/paymentsRepo";
 
 const PURPOSE: Record<PaymentOrder["purpose"], string> = {
@@ -20,7 +24,7 @@ const PURPOSE: Record<PaymentOrder["purpose"], string> = {
   SUBSCRIPTION: "Suscripción",
   EDITORIAL_ORDER: "Servicio editorial",
 };
-const PROVIDER: Record<string, string> = { PAYPAL: "PayPal", MANUAL_TRANSFER: "Transferencia" };
+const PROVIDER: Record<string, string> = { PADDLE: "Tarjeta", PAYPAL: "PayPal", MANUAL_TRANSFER: "Transferencia" };
 const btn = "rounded-lg px-3 py-1.5 text-[11px] font-black uppercase tracking-widest transition disabled:opacity-50";
 const STATUS_COLOR: Record<string, string> = { PAID: "text-emerald-300", PENDING: "text-amber-200", FAILED: "text-red-300", CANCELLED: "text-slate-400" };
 
@@ -40,15 +44,64 @@ const PendingTransfer: React.FC<{ p: PaymentOrder; onChange: () => void }> = ({ 
   );
 };
 
+const date = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString("es-DO") : "");
+
+const SubscriptionCard: React.FC<{ s: Subscription; onChange: () => void }> = ({ s, onChange }) => {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const run = async (fn: () => Promise<void>) => {
+    setBusy(true);
+    setError(null);
+    try {
+      await fn();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+  const until = date(s.current_period_end);
+  return (
+    <section aria-label="Tu suscripción" className="mt-6 rounded-2xl border border-indigo-400/30 bg-slate-900 p-4 text-sm">
+      <h3 className="font-black text-white">Suscripción{s.catalog_code ? ` · ${s.catalog_code}` : ""}</h3>
+      <p className={`mt-1 ${s.status === "past_due" ? "text-red-300" : "text-slate-300"}`}>
+        {s.status === "past_due"
+          ? "No se pudo cobrar la renovación. Actualiza tu tarjeta para no perderla."
+          : s.status === "paused"
+            ? "En pausa."
+            : s.cancel_at
+              ? `Cancelada: no se renovará. Sigue activa hasta el ${date(s.cancel_at)}.`
+              : `Se renueva sola${until ? ` el ${until}` : ""}.`}
+      </p>
+      <div className="mt-3 flex flex-wrap gap-2">
+        <button type="button" disabled={busy} className={`${btn} bg-slate-800 text-slate-200`} onClick={() => run(async () => { window.location.assign(await subscriptionPortalUrl(s)); })}>
+          Tarjeta y facturas
+        </button>
+        {!s.cancel_at && (
+          <button type="button" disabled={busy} className={`${btn} bg-slate-800 text-red-300`} onClick={() => {
+            const active = s.status === "active";
+            if (confirm(`¿Cancelar la suscripción? ${active ? `No se cobrará más y seguirá activa hasta el ${until || "final del periodo pagado"}.` : "Terminará ahora mismo."}`)) run(async () => { await cancelSubscription(s); onChange(); });
+          }}>
+            Cancelar suscripción
+          </button>
+        )}
+      </div>
+      {error && <p role="alert" className="mt-2 text-red-300">{error}</p>}
+    </section>
+  );
+};
+
 const MyPayments: React.FC = () => {
   const [items, setItems] = useState<PaymentOrder[] | null>(null);
   const [balance, setBalance] = useState<number | null>(null);
   const [credits, setCredits] = useState<CreditStatus | null>(null);
   const [movements, setMovements] = useState<CreditMovement[]>([]);
   const [error, setError] = useState<string | null>(null);
+  const [subscriptions, setSubscriptions] = useState<Subscription[]>([]);
   const load = useCallback(() => {
-    Promise.all([listMyPayments(), getMyCreditBalance(), getMyCreditStatus(), listMyCreditMovements()])
-      .then(([p, b, c, m]) => {
+    Promise.all([listMyPayments(), getMyCreditBalance(), getMyCreditStatus(), listMyCreditMovements(), listMySubscriptions()])
+      .then(([p, b, c, m, s]) => {
+        setSubscriptions(s);
         setCredits(c);
         setMovements(m);
         setItems(p);
@@ -71,6 +124,7 @@ const MyPayments: React.FC = () => {
         ) : null}
       </div>
       {error && <div className="mt-4 text-sm text-red-300">{error}</div>}
+      {subscriptions.map((s) => <SubscriptionCard key={s.id} s={s} onChange={load} />)}
       {items && !items.length && <p className="mt-6 text-sm text-slate-400">Todavía no tienes pagos.</p>}
       <ul className="mt-6 space-y-2">
         {items?.map((p) => (

@@ -1,18 +1,25 @@
 import type { ErrorLike } from "../src/lib/error-like.js";
 // Pagos de LibroSeller.
-//   GET  /api/payments?action=config            → métodos disponibles (PayPal: client id público)
+//   GET  /api/payments?action=config            → métodos disponibles (con las claves públicas)
+//   POST /api/payments?action=paddle-create     → crea el pedido y la transacción de Paddle (usuario)
+//   POST /api/payments?action=paddle-confirm    → comprueba el pago en Paddle y entrega (usuario)
+//   POST /api/payments?action=paddle-cancel     → da de baja la renovación (usuario)
+//   POST /api/payments?action=paddle-manage     → enlace a Paddle para cambiar la tarjeta (usuario)
+//   POST /api/payments?action=paddle-webhook    → avisos firmados: cobros, renovaciones, bajas y reembolsos
 //   POST /api/payments?action=paypal-create     → crea el pedido y la orden de PayPal (usuario)
 //   POST /api/payments?action=paypal-capture    → captura en el servidor y entrega (usuario)
-//   POST /api/payments?action=paypal-refund     → reembolso total o parcial (admin)
+//   POST /api/payments?action=refund            → reembolso total o parcial en PayPal o Paddle (admin)
 //   POST /api/payments?action=paypal-webhook    → respaldo firmado por PayPal (cobros y reembolsos)
 //
 // Un pedido nunca se marca pagado por una redirección del navegador: solo
-// cuando PayPal confirma la captura (respuesta del servidor o webhook firmado).
+// cuando el proveedor confirma el cobro (respuesta del servidor o webhook firmado).
 // El importe sale del catálogo o de la propuesta editorial, nunca del cliente.
 
 import { createClient } from "@supabase/supabase-js";
 import { requireUserOrWorker } from "../src/server/request-auth.js";
 import { capturePaypalOrder, createPaypalOrder, paypalConfig, readCapture, readRefundEvent, refundPaypalCapture, verifyPaypalWebhook, PaypalError } from "../src/server/paypal.js";
+import { paddleConfig, PaddleError } from "../src/server/paddle.js";
+import { cancelSubscription, confirmCheckout, createCheckout, handleNotification, manageSubscription, rawBody, refundOrder } from "../src/server/paddle-payments.js";
 
 function admin() {
   const url = process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL || "";
@@ -33,6 +40,16 @@ function body(req: any): any {
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const PURPOSE_BY_KIND: Record<string, string> = { BOOK: "BOOK", CREDIT_PACK: "CREDITS", SUBSCRIPTION: "SUBSCRIPTION" };
 
+async function isAdmin(db: ReturnType<typeof admin>, uid: string): Promise<boolean> {
+  const { data } = await db.from("app_roles").select("role").eq("user_id", uid).eq("role", "admin").maybeSingle();
+  return Boolean(data);
+}
+
+/** En modo de prueba el dinero no es real: solo el administrador puede "comprar". */
+async function assertCanPay(db: ReturnType<typeof admin>, env: "sandbox" | "live", uid: string) {
+  if (env === "sandbox" && !(await isAdmin(db, uid))) throw Object.assign(new Error("Este método de pago está en pruebas. Elige otro."), { statusCode: 409 });
+}
+
 async function paypalEnabled(db: ReturnType<typeof admin>): Promise<boolean> {
   const { data } = await db.from("pricing_settings").select("value").eq("key", "payment_methods").maybeSingle();
   return Boolean((data?.value as Record<string, unknown>)?.paypal_enabled) && Boolean(paypalConfig());
@@ -44,17 +61,24 @@ async function userId(req: unknown): Promise<string> {
   return p.userId;
 }
 
-async function handleConfig(res: any) {
+async function handleConfig(req: any, res: any) {
   const cfg = paypalConfig();
+  const paddle = paddleConfig();
+  let tester = false;
   let methods: Record<string, unknown> = {};
   try {
     const { data } = await admin().from("pricing_settings").select("value").eq("key", "payment_methods").maybeSingle();
     methods = data?.value ?? {};
+    if (req.headers?.authorization && (cfg?.env === "sandbox" || paddle?.env === "sandbox")) tester = await isAdmin(admin(), await userId(req));
   } catch {
-    methods = {};
+    // Sin sesión válida no se ofrecen los métodos en pruebas.
   }
+  const usable = (on: unknown, c: { env: string } | null) => Boolean(on && c && (c.env === "live" || tester));
+  const paypalOn = usable(methods.paypal_enabled, cfg);
+  const paddleOn = usable(methods.paddle_enabled, paddle);
   return res.status(200).json({
-    paypal: { enabled: Boolean(methods.paypal_enabled && cfg), clientId: methods.paypal_enabled && cfg ? cfg.clientId : null, env: cfg?.env ?? null },
+    paypal: { enabled: paypalOn, clientId: paypalOn ? cfg!.clientId : null, env: cfg?.env ?? null },
+    paddle: { enabled: paddleOn, clientToken: paddleOn ? paddle!.clientToken : null, env: paddle?.env ?? null, webhook: Boolean(paddle?.webhookSecret) },
     transfer: { enabled: Boolean(methods.transfer_enabled) },
   });
 }
@@ -64,6 +88,7 @@ async function handleCreate(req: unknown, res: any) {
   const db = admin();
   const cfg = paypalConfig();
   if (!cfg || !(await paypalEnabled(db))) return res.status(409).json({ error: "PayPal no está activo todavía." });
+  await assertCanPay(db, cfg.env, uid);
 
   const { code, editorialOrderId } = body(req);
   let row: Record<string, any>;
@@ -147,17 +172,14 @@ async function recordRefund(db: ReturnType<typeof admin>, orderId: string, r: { 
 async function handleRefund(req: unknown, res: any) {
   const uid = await userId(req);
   const db = admin();
-  const { data: role } = await db.from("app_roles").select("role").eq("user_id", uid).eq("role", "admin").maybeSingle();
-  if (!role) return res.status(403).json({ error: "Solo un administrador puede reembolsar." });
-  const cfg = paypalConfig();
-  if (!cfg) return res.status(409).json({ error: "PayPal no está configurado." });
+  if (!(await isAdmin(db, uid))) return res.status(403).json({ error: "Solo un administrador puede reembolsar." });
 
   const { paymentOrderId, amount: rawAmount } = body(req);
   if (!UUID_RE.test(String(paymentOrderId || ""))) return res.status(400).json({ error: "Pedido inválido" });
   // Falla aquí, antes de mover dinero, si falta la migración 20261123.
   const { data: pay, error } = await db.from("payment_orders").select("id, status, amount, currency, provider, refunded_amount").eq("id", paymentOrderId).maybeSingle();
   if (error) throw new Error(`No se pudo leer el pedido (¿migración 20261123 aplicada?): ${error.message}`);
-  if (!pay || pay.provider !== "PAYPAL") return res.status(404).json({ error: "Pedido de PayPal no encontrado" });
+  if (!pay || !["PAYPAL", "PADDLE"].includes(pay.provider)) return res.status(404).json({ error: "Pedido no encontrado" });
   if (!["PAID", "PARTIALLY_REFUNDED"].includes(pay.status)) return res.status(409).json({ error: "Este pedido no se puede reembolsar." });
 
   const refunded = Number(pay.refunded_amount) || 0;
@@ -165,8 +187,16 @@ async function handleRefund(req: unknown, res: any) {
   const amount = rawAmount == null ? left : Math.round(Number(rawAmount) * 100) / 100;
   if (!(amount > 0) || amount > left) return res.status(400).json({ error: `El importe debe estar entre 0.01 y ${left.toFixed(2)}.` });
 
-  const { data: charge } = await db.from("payment_transactions").select("provider_transaction_id").eq("payment_order_id", pay.id).eq("provider", "PAYPAL").eq("kind", "CHARGE").maybeSingle();
-  if (!charge) return res.status(409).json({ error: "No consta el cobro de PayPal de este pedido." });
+  const { data: charge } = await db.from("payment_transactions").select("provider_transaction_id").eq("payment_order_id", pay.id).eq("provider", pay.provider).eq("kind", "CHARGE").maybeSingle();
+  if (!charge) return res.status(409).json({ error: "No consta el cobro de este pedido." });
+
+  if (pay.provider === "PADDLE") {
+    const paddle = paddleConfig();
+    if (!paddle) return res.status(409).json({ error: "Paddle no está configurado." });
+    return res.status(200).json({ status: await refundOrder(db, paddle, uid, pay, amount, charge.provider_transaction_id) });
+  }
+  const cfg = paypalConfig();
+  if (!cfg) return res.status(409).json({ error: "PayPal no está configurado." });
 
   const refund = await refundPaypalCapture(cfg, {
     captureId: charge.provider_transaction_id,
@@ -214,20 +244,42 @@ async function handleWebhook(req: any, res: any) {
   return res.status(200).json({ received: true });
 }
 
+async function handlePaddle(action: string, req: any, res: any) {
+  const cfg = paddleConfig();
+  if (action === "paddle-webhook") {
+    if (!cfg) return res.status(503).json({ error: "Paddle no está configurado." });
+    const ok = await handleNotification(admin, cfg, String(req.headers?.["paddle-signature"] ?? ""), await rawBody(req));
+    return ok ? res.status(200).json({ received: true }) : res.status(400).json({ error: "Firma inválida" });
+  }
+  const uid = await userId(req);
+  const db = admin();
+  if (!cfg) return res.status(409).json({ error: "Paddle no está configurado." });
+  const b = body(req);
+  if (action === "paddle-confirm") return res.status(200).json(await confirmCheckout(db, cfg, uid, b.transactionId));
+  if (action === "paddle-cancel") return res.status(200).json(await cancelSubscription(db, cfg, uid, b.subscriptionId));
+  if (action === "paddle-manage") return res.status(200).json(await manageSubscription(db, cfg, uid, b.subscriptionId));
+  if (action !== "paddle-create") return res.status(404).json({ error: "Acción desconocida" });
+  const { data } = await db.from("pricing_settings").select("value").eq("key", "payment_methods").maybeSingle();
+  if (!(data?.value as Record<string, unknown>)?.paddle_enabled) return res.status(409).json({ error: "El pago con tarjeta no está activo todavía." });
+  await assertCanPay(db, cfg.env, uid);
+  return res.status(200).json(await createCheckout(db, cfg, uid, b.code));
+}
+
 export default async function handler(req: any, res: any) {
   const action = String(req?.query?.action || "");
   try {
-    if (action === "config" && req.method === "GET") return await handleConfig(res);
+    if (action === "config" && req.method === "GET") return await handleConfig(req, res);
     if (req.method !== "POST") return res.status(405).json({ error: "Method not allowed" });
     if (action === "paypal-create") return await handleCreate(req, res);
     if (action === "paypal-capture") return await handleCapture(req, res);
-    if (action === "paypal-refund") return await handleRefund(req, res);
+    if (action.startsWith("paddle-")) return await handlePaddle(action, req, res);
+    if (action === "refund" || action === "paypal-refund") return await handleRefund(req, res);
     if (action === "paypal-webhook") return await handleWebhook(req, res);
     return res.status(404).json({ error: "Acción desconocida" });
   } catch (error_: unknown) {
     const error = error_ as ErrorLike;
-    const status = Number(error?.statusCode) || (error instanceof PaypalError ? 502 : 500);
-    console.error("[payments]", action, error?.message, error instanceof PaypalError ? error.details : "");
+    const status = Number(error?.statusCode) || (error instanceof PaypalError || error instanceof PaddleError ? 502 : 500);
+    console.error("[payments]", action, error?.message, error instanceof PaypalError || error instanceof PaddleError ? error.details : "");
     return res.status(status).json({ error: error?.message || "Error en el pago" });
   }
 }

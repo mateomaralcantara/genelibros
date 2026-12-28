@@ -1,5 +1,5 @@
-// Ventana de pago: PayPal o transferencia bancaria.
-// El pago con PayPal se confirma en el servidor (captura); la transferencia
+// Ventana de pago: tarjeta (Paddle), PayPal o transferencia bancaria.
+// Los pagos en línea se confirman en el servidor; la transferencia
 // queda pendiente hasta que un administrador la verifica.
 
 import React, { useEffect, useRef, useState } from "react";
@@ -7,17 +7,20 @@ import {
   createTransferOrder,
   getPaymentConfig,
   getPaymentMethods,
+  paddleConfirm,
+  paddleCreate,
   paypalCapture,
   paypalCreate,
   reportTransfer,
   type PaymentConfig,
   type PaymentMethods,
 } from "../../src/data/paymentsRepo";
+import { openPaddleCheckout } from "../../src/lib/paddleCheckout";
 import { useDialog } from "../../src/hooks/useDialog";
 import { formatUsd } from "../../src/lib/commercial/pricing";
 
 export type CheckoutTarget =
-  | { type: "catalog"; code: string; name: string; amountUsd: number; credits?: number | null }
+  | { type: "catalog"; code: string; name: string; amountUsd: number; credits?: number | null; interval?: string | null }
   | { type: "editorial"; editorialOrderId: string; name: string; amount: number; currency: string };
 
 const btn = "rounded-xl px-4 py-2.5 text-xs font-black uppercase tracking-widest transition disabled:opacity-50";
@@ -92,11 +95,14 @@ const PaypalButtons: React.FC<{ clientId: string; target: CheckoutTarget; onPaid
   return <div ref={ref} className="min-h-[120px] rounded-xl bg-white p-3" />;
 };
 
+type Tab = "paddle" | "paypal" | "transfer";
+const TAB_LABEL: Record<Tab, string> = { paddle: "Tarjeta", paypal: "PayPal", transfer: "Transferencia" };
+
 const CheckoutDialog: React.FC<{ target: CheckoutTarget; onClose: () => void; onViewPayments?: () => void }> = ({ target, onClose, onViewPayments }) => {
   const dialogRef = useDialog<HTMLDivElement>(onClose);
   const [config, setConfig] = useState<PaymentConfig | null>(null);
   const [methods, setMethods] = useState<PaymentMethods | null>(null);
-  const [tab, setTab] = useState<"paypal" | "transfer">("paypal");
+  const [tab, setTab] = useState<Tab | null>(null);
   const [state, setState] = useState<"idle" | "paid" | "pending" | "transfer_requested" | "transfer_reported">("idle");
   const [error, setError] = useState<string | null>(null);
   const [transferId, setTransferId] = useState<string | null>(null);
@@ -107,14 +113,17 @@ const CheckoutDialog: React.FC<{ target: CheckoutTarget; onClose: () => void; on
     Promise.all([getPaymentConfig(), getPaymentMethods()]).then(([c, m]) => {
       setConfig(c);
       setMethods(m);
-      const paypalOk = c.paypal.enabled && !!c.paypal.clientId && (target.type === "catalog" || target.currency === "USD");
-      setTab(paypalOk ? "paypal" : "transfer");
     });
   }, [target]);
 
   const amountLabel = target.type === "catalog" ? formatUsd(target.amountUsd) : `${target.currency} ${target.amount.toLocaleString("es-DO", { minimumFractionDigits: 2 })}`;
   const paypalOk = !!config?.paypal.enabled && !!config.paypal.clientId && (target.type === "catalog" || target.currency === "USD");
+  // Paddle no admite servicios hechos por personas: los encargos editoriales van por las otras vías.
+  const paddleOk = target.type === "catalog" && !!config?.paddle?.enabled && !!config.paddle.clientToken;
   const transferOk = !!methods?.transfer_enabled;
+  const tabs = ([paddleOk && "paddle", paypalOk && "paypal", transferOk && "transfer"] as Array<Tab | false>).filter((t): t is Tab => Boolean(t));
+  const current = tab ?? tabs[0];
+  const testMode = (current === "paddle" && config?.paddle?.env === "sandbox") || (current === "paypal" && config?.paypal.env === "sandbox");
 
   const run = async (fn: () => Promise<void>) => {
     setBusy(true);
@@ -127,6 +136,14 @@ const CheckoutDialog: React.FC<{ target: CheckoutTarget; onClose: () => void; on
       setBusy(false);
     }
   };
+
+  const payWithPaddle = (code: string, clientToken: string) =>
+    run(async () => {
+      const transactionId = await paddleCreate(code);
+      if (!(await openPaddleCheckout(clientToken, transactionId))) return; // cerró sin pagar
+      setState("pending");
+      if ((await paddleConfirm(transactionId)) === "PAID") setState("paid");
+    });
 
   return (
     <div ref={dialogRef} aria-label={`Pagar ${target.name}`} className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4" role="dialog" aria-modal="true">
@@ -149,7 +166,7 @@ const CheckoutDialog: React.FC<{ target: CheckoutTarget; onClose: () => void; on
         )}
         {state === "pending" && (
           <div className="mt-6 rounded-xl border border-amber-500/40 bg-amber-500/10 p-4 text-sm text-amber-100">
-            PayPal aún está procesando el cobro. Lo confirmaremos automáticamente en cuanto PayPal lo apruebe; puedes verlo en «Mis pagos».
+            Estamos confirmando tu pago. Se activará solo en cuanto el cobro termine de procesarse; puedes verlo en «Mis pagos».
           </div>
         )}
 
@@ -157,24 +174,32 @@ const CheckoutDialog: React.FC<{ target: CheckoutTarget; onClose: () => void; on
           <>
             {!config ? (
               <div className="mt-6 text-sm text-slate-400">Cargando métodos de pago…</div>
-            ) : !paypalOk && !transferOk ? (
+            ) : !tabs.length ? (
               <div className="mt-6 text-sm text-slate-300">Los pagos aún no están activos. Escríbenos y te ayudamos.</div>
             ) : (
               <>
                 <div className="mt-6 flex gap-2">
-                  {paypalOk && (
-                    <button type="button" onClick={() => setTab("paypal")} className={`${btn} flex-1 ${tab === "paypal" ? "bg-indigo-600 text-white" : "bg-slate-800 text-slate-300"}`}>
-                      PayPal o tarjeta
+                  {tabs.map((t) => (
+                    <button key={t} type="button" aria-pressed={current === t} onClick={() => setTab(t)} className={`${btn} flex-1 ${current === t ? "bg-indigo-600 text-white" : "bg-slate-800 text-slate-300"}`}>
+                      {TAB_LABEL[t]}
                     </button>
-                  )}
-                  {transferOk && (
-                    <button type="button" onClick={() => setTab("transfer")} className={`${btn} flex-1 ${tab === "transfer" ? "bg-indigo-600 text-white" : "bg-slate-800 text-slate-300"}`}>
-                      Transferencia
-                    </button>
-                  )}
+                  ))}
                 </div>
+                {testMode && <p className="mt-3 rounded-lg bg-amber-500/10 px-3 py-2 text-xs text-amber-200">Modo de prueba: no se cobra dinero real. Solo lo ve el administrador.</p>}
 
-                {tab === "paypal" && paypalOk && (
+                {current === "paddle" && target.type === "catalog" && config.paddle?.clientToken && (
+                  <div className="mt-4">
+                    <button type="button" disabled={busy} onClick={() => payWithPaddle(target.code, config.paddle!.clientToken!)} className={`${btn} w-full bg-amber-500 text-slate-950 hover:bg-amber-400`}>
+                      {busy ? "Abriendo el pago…" : `Pagar ${amountLabel}${target.interval ? ` cada ${target.interval === "year" ? "año" : "mes"}` : ""}`}
+                    </button>
+                    <p className="mt-2 text-[11px] text-slate-400">
+                      {target.interval && "Se renueva automáticamente; puedes cancelar cuando quieras en «Mis pagos». "}
+                      Pago seguro procesado por Paddle, que emite tu recibo. No guardamos los datos de tu tarjeta.
+                    </p>
+                  </div>
+                )}
+
+                {current === "paypal" && (
                   <div className="mt-4">
                     <PaypalButtons
                       clientId={config.paypal.clientId!}
@@ -187,7 +212,7 @@ const CheckoutDialog: React.FC<{ target: CheckoutTarget; onClose: () => void; on
                   </div>
                 )}
 
-                {tab === "transfer" && transferOk && (
+                {current === "transfer" && (
                   <div className="mt-4 space-y-3 text-sm">
                     <div className="whitespace-pre-wrap rounded-xl border border-slate-700 bg-slate-900 p-4 text-slate-200">{methods?.transfer_instructions}</div>
                     {target.type === "editorial" ? (

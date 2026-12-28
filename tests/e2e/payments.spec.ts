@@ -41,10 +41,51 @@ test("el admin reembolsa: parcial por PayPal y total por transferencia", async (
   await page.getByRole("button", { name: "Reembolsar en PayPal" }).click();
   await expect(page.getByText("Reembolso registrado.")).toBeVisible();
   await expect(page.getByRole("row", { name: /PayPal/ })).toContainText("Devuelto 5.00");
-  expect(backend.calls.find((c) => c.url.includes("paypal-refund"))?.body).toEqual({ paymentOrderId: "44444444-4444-4444-8444-444444444444", amount: 5 });
+  expect(backend.calls.find((c) => c.url.includes("action=refund"))?.body).toEqual({ paymentOrderId: "44444444-4444-4444-8444-444444444444", amount: 5 });
 
   await page.getByRole("row", { name: /Transferencia/ }).getByRole("button", { name: "Reembolsar" }).click();
   await page.getByLabel("Referencia de la devolución").fill("DEV-9");
   await page.getByRole("button", { name: "Registrar devolución" }).click();
   await expect(page.getByRole("row", { name: /Transferencia/ })).toContainText("Reembolsado");
+});
+
+test("suscribirse con Paddle y cancelar la renovación", async ({ page, backend }) => {
+  backend.withPaidAccount().withBook();
+  backend.paddle = { enabled: true, clientToken: "live_x", env: "live", webhook: true };
+  // Paddle.js simulado: el comprador paga y cierra la ventana.
+  await page.route("https://cdn.paddle.com/**", (r) =>
+    r.fulfill({
+      contentType: "text/javascript",
+      body: `window.Paddle = { Environment: { set() {} }, Initialize(o) { this.cb = o.eventCallback; }, Checkout: { open(o) { window.opened = o; const cb = window.Paddle.cb; if (window.abandon) return cb({ name: "checkout.closed" }); cb({ name: "checkout.completed" }); cb({ name: "checkout.closed" }); } } };`,
+    }),
+  );
+  await backend.signIn(page);
+  await openMenu(page, "Servicios y cuenta");
+  await page.getByRole("button", { name: /Servicios LibroSeller/ }).click();
+  await page.getByRole("button", { name: new RegExp("Suscripción de autor") }).click();
+  await page.getByRole("button", { name: /Suscribirme|Comprar/ }).first().click();
+  const dialog = page.getByRole("dialog", { name: "Pagar Autor inicial" });
+  await expect(dialog.getByText("Se renueva automáticamente")).toBeVisible();
+  if (process.env.E2E_SAVE) await page.screenshot({ path: `${process.env.E2E_SAVE}/pago-paddle.png` });
+  await expectAccessible(page);
+
+  await page.evaluate(() => ((window as any).abandon = true));
+  await dialog.getByRole("button", { name: "Pagar US$25 cada mes" }).click();
+  await expect(dialog.getByRole("button", { name: "Pagar US$25 cada mes" })).toBeEnabled();
+  expect(backend.calls.some((c) => c.url.includes("paddle-confirm"))).toBe(false);
+
+  await page.evaluate(() => ((window as any).abandon = false));
+  await dialog.getByRole("button", { name: "Pagar US$25 cada mes" }).click();
+  await expect(dialog.getByText("¡Pago confirmado!")).toBeVisible();
+  expect(backend.calls.find((c) => c.url.includes("paddle-create"))?.body).toEqual({ code: "SUB_AUTOR_INICIAL" });
+  expect(await page.evaluate(() => (window as any).opened.transactionId)).toBe("txn_1");
+
+  await dialog.getByRole("button", { name: "Mis pagos" }).click();
+  const card = page.getByRole("region", { name: "Tu suscripción" });
+  await expect(card).toContainText("Se renueva sola");
+  page.on("dialog", (d) => d.accept());
+  await card.getByRole("button", { name: "Cancelar suscripción" }).click();
+  await expect(card).toContainText("Cancelada: no se renovará");
+  if (process.env.E2E_SAVE) await page.screenshot({ path: `${process.env.E2E_SAVE}/pago-suscripcion.png` });
+  await expectAccessible(page);
 });

@@ -29,6 +29,7 @@ export class Backend {
     project_design: [],
     project_images: [],
     payment_orders: [],
+    payment_subscriptions: [],
     credit_ledger: [],
     credit_balances: [],
     pricing_catalog: catalog,
@@ -36,6 +37,7 @@ export class Backend {
   };
   balance = 60;
   metered = true;
+  paddle: Row = { enabled: false, clientToken: null, env: null, webhook: false };
   calls: Array<{ url: string; method: string; body: any }> = [];
 
   withPaidAccount() {
@@ -107,12 +109,23 @@ export class Backend {
   }
 
   private api(path: string, action: string | null, body: any): { status?: number; json: unknown } {
-    if (path === "/api/payments" && action === "config") return { json: { paypal: { enabled: false, clientId: null, env: null }, transfer: { enabled: true } } };
-    if (path === "/api/payments" && action === "paypal-refund") {
+    if (path === "/api/payments" && action === "config") return { json: { paypal: { enabled: false, clientId: null, env: null }, paddle: this.paddle, transfer: { enabled: true } } };
+    if (path === "/api/payments" && action === "refund") {
       const p = this.db.payment_orders.find((x) => x.id === body.paymentOrderId)!;
       p.refunded_amount = body.amount;
       p.status = body.amount >= p.amount ? "REFUNDED" : "PARTIALLY_REFUNDED";
       return { json: { status: p.status } };
+    }
+    if (path === "/api/payments" && action === "paddle-create") return { json: { transactionId: "txn_1" } };
+    if (path === "/api/payments" && action === "paddle-confirm") {
+      const end = new Date(Date.now() + 30 * 86400_000).toISOString();
+      this.db.payment_subscriptions = [{ id: "s", user_id: USER.id, provider: "PADDLE", provider_subscription_id: "sub_1", catalog_code: "SUB_AUTOR_INICIAL", credits: 300, status: "active", current_period_end: end, cancel_at: null, created_at: end }];
+      return { json: { status: "PAID" } };
+    }
+    if (path === "/api/payments" && action === "paddle-cancel") {
+      const s = this.db.payment_subscriptions[0];
+      s.cancel_at = s.current_period_end;
+      return { json: { cancelAt: s.cancel_at } };
     }
     if (path === "/api/composer") {
       const n = body.task.chapter_number;

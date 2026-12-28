@@ -20,7 +20,7 @@ type SizeFilter = keyof typeof SIZES;
 const pick = <T extends object>(options: T) => Object.fromEntries(Object.entries(options).map(([k, v]) => [k, typeof v === "string" ? v : (v as { label: string }).label])) as Record<string, string>;
 type Keys<T> = { [K in keyof BookLayout]: BookLayout[K] extends T ? K : never }[keyof BookLayout];
 
-const LayoutEditor: React.FC<{ title: string; initial: BookLayout; busy: boolean; onSave: (layout: BookLayout) => Promise<void> }> = ({ title, initial, busy, onSave }) => {
+const LayoutEditor: React.FC<{ large?: boolean; title: string; initial: BookLayout; busy: boolean; onSave: (layout: BookLayout) => Promise<void> }> = ({ large = false, title, initial, busy, onSave }) => {
   const [l, setL] = useState(initial);
   const [tab, setTab] = useState<Tab>("templates");
   const [view, setView] = useState<View>("chapter");
@@ -30,6 +30,8 @@ const LayoutEditor: React.FC<{ title: string; initial: BookLayout; busy: boolean
   const changed = template && JSON.stringify(applyTemplate(l, template)) !== JSON.stringify(l);
   const shown = TEMPLATES.filter((t) => size === "all" || (size === "other" ? !(t.layout.pageSize in SIZES) : t.layout.pageSize === size));
   const page = PAGE_SIZES[l.pageSize];
+  // Agrandada, la página entera cabe en el alto de la ventana.
+  const previewWidth = large && window.innerWidth >= 1024 ? Math.max(270, Math.min(420, Math.round((window.innerHeight * 0.68 * page.width) / page.height))) : 270;
   const box = [page.width / 72 - l.marginInside - l.marginOutside, page.height / 72 - l.marginTop - l.marginBottom];
 
   const open = (next: Tab) => {
@@ -108,7 +110,7 @@ const LayoutEditor: React.FC<{ title: string; initial: BookLayout; busy: boolean
             {Object.entries(SIZES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
           </select>
         </label>
-        <ul className="grid grid-cols-2 gap-3 md:grid-cols-3">
+        <ul className={`grid grid-cols-2 gap-3 md:grid-cols-3 ${large ? "xl:grid-cols-4 2xl:grid-cols-5" : ""}`}>
           {shown.map((t) => (
             <li key={t.id}>
               <button
@@ -201,7 +203,7 @@ const LayoutEditor: React.FC<{ title: string; initial: BookLayout; busy: boolean
   return (
     <form
       noValidate
-      className="mt-4 grid gap-5 lg:grid-cols-[1fr_290px]"
+      className={`mt-4 grid gap-5 ${large ? "lg:grid-cols-[1fr_440px]" : "lg:grid-cols-[1fr_290px]"}`}
       onSubmit={(e) => {
         e.preventDefault();
         void onSave(l);
@@ -215,7 +217,7 @@ const LayoutEditor: React.FC<{ title: string; initial: BookLayout; busy: boolean
             </button>
           ))}
         </div>
-        <div id="maq-panel" role="tabpanel" aria-labelledby={`maq-tab-${tab}`} tabIndex={0} className="mt-3 space-y-3 overflow-y-auto pr-1 lg:h-[62vh]">{panels[tab]()}</div>
+        <div id="maq-panel" role="tabpanel" aria-labelledby={`maq-tab-${tab}`} tabIndex={0} className={`mt-3 space-y-3 overflow-y-auto pr-1 ${large ? "lg:h-[78vh]" : "lg:h-[62vh]"}`}>{panels[tab]()}</div>
       </div>
       <div className="space-y-3">
         <div className="flex justify-center gap-1" role="group" aria-label="Página de la vista previa">
@@ -223,7 +225,7 @@ const LayoutEditor: React.FC<{ title: string; initial: BookLayout; busy: boolean
             <button key={v} type="button" aria-pressed={view === v} onClick={() => setView(v)} className={`rounded px-2 py-1 text-xs font-bold ${view === v ? "bg-slate-200 text-slate-900" : "bg-slate-800 text-slate-200 hover:bg-slate-700"}`}>{VIEWS[v]}</button>
           ))}
         </div>
-        <div role="img" aria-label={`Vista previa: ${VIEWS[view]}`} className="flex justify-center"><LayoutPreview layout={l} view={view} width={270} title={title || "Título del libro"} /></div>
+        <div role="img" aria-label={`Vista previa: ${VIEWS[view]}`} className="flex justify-center"><LayoutPreview layout={l} view={view} width={previewWidth} title={title || "Título del libro"} /></div>
         <p className="text-center text-xs text-slate-300">{template ? `Plantilla: ${template.name}${changed ? " (modificada)" : ""}` : "Sin plantilla"}<br />{page.label}</p>
         <button type="submit" disabled={busy} className="w-full rounded-xl bg-indigo-600 px-4 py-2.5 text-xs font-black uppercase tracking-widest text-white hover:bg-indigo-500 disabled:opacity-50">{busy ? "Guardando…" : "Guardar maquetación"}</button>
         <p className="text-xs text-slate-400">Se aplica al PDF y al Word. En EPUB, la letra y los márgenes los elige cada lector.</p>

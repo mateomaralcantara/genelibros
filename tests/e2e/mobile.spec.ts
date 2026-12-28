@@ -49,3 +49,18 @@ test("en el móvil la ventana de maquetación cabe en la pantalla", async ({ pag
   expect(await dialog.evaluate((el) => [...el.querySelectorAll("*")].every((x) => x.getBoundingClientRect().right <= innerWidth + 1))).toBe(true);
   await expectAccessible(page);
 });
+
+test("en el móvil se agranda el contenido y se lee a pantalla completa", async ({ page, backend }) => {
+  backend.withPaidAccount().withBook({ done: 2 });
+  await backend.signIn(page);
+  await page.getByRole("button", { name: "Documento Maestro" }).click();
+  await page.getByRole("button", { name: "Agrandar", exact: true }).click();
+  await noOverflow(page);
+  await page.getByRole("button", { name: "Pantalla completa" }).click();
+  await expect(page.getByRole("button", { name: "Documento Maestro" })).toBeHidden();
+  await expect(page.getByRole("button", { name: "Pantalla completa" })).toBeInViewport({ ratio: 1 });
+  if (process.env.E2E_SAVE) await page.screenshot({ path: `${process.env.E2E_SAVE}/vista-movil.png` });
+  await expectAccessible(page);
+  await page.getByRole("button", { name: "Pantalla completa" }).click();
+  await expect(page.getByRole("button", { name: "Documento Maestro" })).toBeVisible();
+});

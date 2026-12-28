@@ -21,6 +21,7 @@ run supabase/migrations/20261122_credit_consumption.sql
 run supabase/migrations/20261123_refunds.sql
 run supabase/migrations/20261228_book_design.sql
 run supabase/migrations/20261229_book_images.sql
+run supabase/migrations/20261230_paddle_subscriptions.sql
 [ "$before" = "$(balances)" ] || { echo "❌ Re-ejecutar la migración cambió los saldos"; exit 1; }
 
 # Cobros simultáneos: el saldo nunca queda negativo ni se cobra de más.

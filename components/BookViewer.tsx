@@ -5,7 +5,12 @@ import { getDesign, getImages } from '../src/data/designRepo';
 import type { BookImage } from '../src/lib/bookDesign';
 import type { Project } from '../types';
 import { countWords } from '../utils/helpers';
+import { isBetween, useStored } from '../src/hooks/useStored';
 import { FileDownIcon } from './Icons';
+import ResizeHandle from './ResizeHandle';
+
+/** Ancho del índice del lector, en píxeles. */
+const TOC = { min: 200, max: 560, initial: 320 };
 
 type EditSectionPayload =
   | { kind: 'proposal'; text: string }
@@ -678,6 +683,7 @@ const BookViewer: React.FC<BookViewerProps> = ({ project, onEditSection, imagesV
   const wordCount = useMemo(() => countWords(displayText), [displayText]);
   const toc = useMemo(() => extractToc(displayText), [displayText]);
 
+  const [tocWidth, setTocWidth] = useStored('tocWidth', TOC.initial, isBetween(TOC.min, TOC.max));
   const [tocOpen, setTocOpen] = useState(() => window.matchMedia('(min-width: 768px)').matches);
   const [query, setQuery] = useState('');
   const deferredQuery = useDeferredValue(query);
@@ -871,10 +877,13 @@ const BookViewer: React.FC<BookViewerProps> = ({ project, onEditSection, imagesV
     <div className="flex h-full min-h-0 min-w-0 overflow-hidden bg-transparent">
       {/* Sidebar TOC */}
       <aside
+        id="indice-lector"
+        aria-label="Índice del libro"
+        style={{ '--toc-w': `${tocWidth}px` } as React.CSSProperties}
         className={cx(
-          'h-full min-h-0 border-r transition-all overflow-hidden',
+          'h-full min-h-0 shrink-0 border-r overflow-hidden',
           rt?.sidebar,
-          tocOpen ? 'w-[320px] max-md:absolute max-md:inset-y-0 max-md:left-0 max-md:z-20 max-md:max-w-[85vw] max-md:bg-slate-900' : 'w-0 invisible'
+          tocOpen ? 'w-[320px] md:w-[var(--toc-w)] max-md:absolute max-md:inset-y-0 max-md:left-0 max-md:z-20 max-md:max-w-[85vw] max-md:bg-slate-900' : 'w-0 invisible'
         )}
       >
         <div className="h-full min-h-0 flex flex-col">
@@ -971,6 +980,7 @@ const BookViewer: React.FC<BookViewerProps> = ({ project, onEditSection, imagesV
           </div>
         </div>
       </aside>
+      {tocOpen && <ResizeHandle label="Ancho del índice" controls="indice-lector" value={tocWidth} min={TOC.min} max={TOC.max} initial={TOC.initial} onChange={setTocWidth} />}
 
       {/* Main */}
       <div className="flex-1 min-w-0 min-h-0 flex flex-col overflow-hidden">
