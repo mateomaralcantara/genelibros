@@ -131,7 +131,7 @@ const TableOfContents: React.FC<SidebarProps> = ({
 
       <div className="flex-1 overflow-y-auto space-y-6 pr-2">
         <section>
-          <h3 className="text-[10px] font-black text-slate-500 uppercase tracking-widest mb-3 px-2">
+          <h3 className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-3 px-2">
             Biblioteca Editorial
           </h3>
 
@@ -159,16 +159,19 @@ const TableOfContents: React.FC<SidebarProps> = ({
                     </div>
 
                     <div className="flex items-center gap-2 ml-7">
-                      <span className="text-[10px] opacity-60 font-mono">{totalWords.toLocaleString()} palabras</span>
+                      <span className="text-[10px] font-mono text-slate-400">{totalWords.toLocaleString()} palabras</span>
                     </div>
                   </button>
 
                   {onDeleteProject && (
                     <button
                       type="button"
-                      onClick={() => onDeleteProject(p.id)}
+                      onClick={() => {
+                        if (window.confirm(`¿Borrar «${p.title}» con todos sus capítulos? No se puede deshacer.`)) onDeleteProject(p.id);
+                      }}
                       className="shrink-0 px-2 rounded-lg text-[10px] font-black uppercase tracking-widest bg-red-500/10 border border-red-500/20 text-red-200 hover:bg-red-500/15"
                       title="Borrar este libro"
+                      aria-label={`Borrar ${p.title}`}
                     >
                       Borrar
                     </button>
@@ -181,7 +184,7 @@ const TableOfContents: React.FC<SidebarProps> = ({
 
         {activeProject && activeMenuItems.length > 0 && (
           <section className="border-t border-slate-700 pt-4">
-            <h3 className="text-[10px] font-black text-slate-500 uppercase tracking-widest mb-3 px-2">
+            <h3 className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-3 px-2">
               Estructura Activa
             </h3>
 
@@ -235,7 +238,7 @@ const TableOfContents: React.FC<SidebarProps> = ({
         )}
       </div>
 
-      <div className="bg-slate-900/50 p-4 rounded-2xl border border-slate-700/50 text-[10px] text-slate-500">
+      <div className="bg-slate-900/50 p-4 rounded-2xl border border-slate-700/50 text-[10px] text-slate-400">
         <p className="flex items-center gap-2">
           <RocketIcon className="w-3 h-3 text-indigo-500" /> Engine: V3-Dossier
         </p>

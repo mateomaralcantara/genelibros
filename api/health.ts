@@ -1,3 +1,18 @@
+import { createClient } from "@supabase/supabase-js";
+
+/** null = sin configurar; false = la base de datos no responde. */
+async function databaseOk(): Promise<boolean | null> {
+  const url = process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL || "";
+  const key = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_SECRET_KEY || "";
+  if (!url || !key) return null;
+  try {
+    const client = createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } });
+    const { error } = await client.from("pricing_catalog").select("code").limit(1).abortSignal(AbortSignal.timeout(5000));
+    return !error;
+  } catch {
+    return false;
+  }
+}
 
 export default async function handler(req: Record<string, unknown>, res: any) {
   if (req.method !== "GET") {
@@ -7,10 +22,15 @@ export default async function handler(req: Record<string, unknown>, res: any) {
     });
   }
 
-  return res.status(200).json({
-    ok: true,
+  const database = await databaseOk();
+  const production = process.env.VERCEL_ENV === "production";
+  // En producción sin base de datos no funciona nada: el monitor debe avisar.
+  const healthy = database === true || (database === null && !production);
+
+  return res.status(healthy ? 200 : 503).json({
+    ok: healthy,
     service: "BestSeller AI",
-    status: "healthy",
+    status: healthy ? "healthy" : "unhealthy",
     healthcheck: true,
     observability: true,
     timestamp: new Date().toISOString(),
@@ -24,6 +44,7 @@ export default async function handler(req: Record<string, unknown>, res: any) {
         : "unknown",
     checks: {
       api: true,
+      database,
       composer: true,
       research: true,
       export: true,

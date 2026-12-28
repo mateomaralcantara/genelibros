@@ -87,7 +87,7 @@ export const dashboardStyles: Record<DashboardVariant, any> = {
     tabsWrap: "flex gap-2 border-b border-slate-800 pb-0 px-2",
     tabBtn: "px-6 py-3 text-xs font-black uppercase tracking-widest transition-all",
     tabActive: "text-indigo-400 border-b-2 border-indigo-500 bg-indigo-500/5",
-    tabIdle: "text-slate-500 hover:text-slate-300",
+    tabIdle: "text-slate-400 hover:text-slate-300",
 
     actionBar: "flex flex-wrap items-center gap-3",
     btnPrimary:

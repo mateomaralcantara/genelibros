@@ -174,10 +174,10 @@ const ProvenanceBibliography12B: React.FC<Props> = ({ project, research }) => {
         </div>
       </div>
       {serverSnapshot?.audit ? <div className="mt-3 grid grid-cols-2 gap-2 md:grid-cols-5">
-        <div className="rounded-lg bg-slate-950 p-2"><div className="text-[9px] text-slate-500">VERIFIED</div><b>{serverSnapshot.audit.verified_claims}</b></div>
-        <div className="rounded-lg bg-slate-950 p-2"><div className="text-[9px] text-slate-500">UNSUPPORTED</div><b>{serverSnapshot.audit.unsupported_claims}</b></div>
-        <div className="rounded-lg bg-slate-950 p-2"><div className="text-[9px] text-slate-500">CRITICAL</div><b>{serverSnapshot.audit.critical_unsupported}</b></div>
-        <div className="rounded-lg bg-slate-950 p-2"><div className="text-[9px] text-slate-500">COVERAGE</div><b>{serverSnapshot.audit.coverage_percent}%</b></div>
+        <div className="rounded-lg bg-slate-950 p-2"><div className="text-[9px] text-slate-400">VERIFIED</div><b>{serverSnapshot.audit.verified_claims}</b></div>
+        <div className="rounded-lg bg-slate-950 p-2"><div className="text-[9px] text-slate-400">UNSUPPORTED</div><b>{serverSnapshot.audit.unsupported_claims}</b></div>
+        <div className="rounded-lg bg-slate-950 p-2"><div className="text-[9px] text-slate-400">CRITICAL</div><b>{serverSnapshot.audit.critical_unsupported}</b></div>
+        <div className="rounded-lg bg-slate-950 p-2"><div className="text-[9px] text-slate-400">COVERAGE</div><b>{serverSnapshot.audit.coverage_percent}%</b></div>
         <div className={"rounded-lg p-2 "+(serverSnapshot.audit.gate_passed?"bg-emerald-500/10 text-emerald-300":"bg-amber-500/10 text-amber-300")}><div className="text-[9px]">PUBLISHING GATE</div><b>{serverSnapshot.audit.gate_passed?"PASS":"BLOCKED"}</b></div>
       </div> : null}
       {serverError ? <div className="mt-3 rounded-lg border border-rose-500/30 bg-rose-500/10 p-2 text-[10px] text-rose-200">{serverError}</div> : null}
@@ -196,7 +196,7 @@ const ProvenanceBibliography12B: React.FC<Props> = ({ project, research }) => {
       <div className="mt-4 grid grid-cols-2 gap-2 md:grid-cols-4 xl:grid-cols-8">
         {[["Claims",m.claimRows.length],["Verificables",m.verifiable.length],["Verificados",m.verified.length],["Sin respaldo",m.unsupported.length],["Autorales",m.authorial.length],["Común",m.common.length],["Fuentes",m.usedSources.length],["Cobertura",`${m.coverage}%`]].map(([label,value])=>
           <div key={String(label)} className="rounded-lg border border-slate-800 bg-slate-950/70 p-2">
-            <div className="text-[9px] uppercase text-slate-500">{label}</div><div className="mt-1 text-sm font-black text-slate-100">{value}</div>
+            <div className="text-[9px] uppercase text-slate-400">{label}</div><div className="mt-1 text-sm font-black text-slate-100">{value}</div>
           </div>)}
       </div>
     </div>
@@ -225,7 +225,7 @@ const ProvenanceBibliography12B: React.FC<Props> = ({ project, research }) => {
             return <div key={id(ev)||index} className="mt-3 rounded-lg border border-slate-800 bg-slate-900/70 p-3 text-xs">
               <div className="flex justify-between gap-2"><b className="text-slate-200">{src?sourceTitle(src)||"Fuente registrada":"Evidencia registrada"}</b><span className="text-[9px] font-black text-cyan-300">{src?sourceClass(src):"EVIDENCE"}</span></div>
               {src&&sourceAuthor(src)?<div className="mt-1 text-slate-400">{sourceAuthor(src)}</div>:null}
-              {locator(ev)?<div className="mt-1 text-slate-500">{locator(ev)}</div>:null}
+              {locator(ev)?<div className="mt-1 text-slate-400">{locator(ev)}</div>:null}
               {excerpt(ev)?<div className="mt-2 rounded-md bg-slate-950 p-2 text-slate-300">{excerpt(ev)}</div>:null}
               {src&&sourceUrl(src)?<a className="mt-2 block break-all text-[10px] text-cyan-300 hover:underline" href={sourceUrl(src)} target="_blank" rel="noreferrer">{sourceUrl(src)}</a>:null}
             </div>
@@ -236,16 +236,16 @@ const ProvenanceBibliography12B: React.FC<Props> = ({ project, research }) => {
 
     <div className="rounded-xl border border-slate-800 bg-slate-950/70 p-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div><div className="text-[10px] font-black uppercase text-slate-400">Bibliografía trazable</div><div className="mt-1 text-[10px] text-slate-500">Solo fuentes vinculadas a claims/evidencias.</div></div>
+        <div><div className="text-[10px] font-black uppercase text-slate-400">Bibliografía trazable</div><div className="mt-1 text-[10px] text-slate-400">Solo fuentes vinculadas a claims/evidencias.</div></div>
         <div className="flex gap-2">
           <button type="button" onClick={()=>setShowBib((v)=>!v)} className="rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-[10px] font-black text-slate-300">{showBib?"OCULTAR APA":"VER APA"}</button>
           <button type="button" disabled={!m.bib.length} onClick={()=>void copyBib()} className="rounded-lg bg-cyan-700 px-3 py-2 text-[10px] font-black text-white disabled:opacity-30">COPIAR BIBLIOGRAFÍA</button>
         </div>
       </div>
-      {showBib?<div className="mt-3 max-h-80 space-y-2 overflow-auto">{m.bib.length?m.bib.map((entry,index)=><div key={`${entry}-${index}`} className="rounded-md border border-slate-800 bg-slate-900/60 p-2 text-[11px] text-slate-300">{entry}</div>):<div className="text-xs text-slate-500">No hay fuentes trazables suficientes.</div>}</div>:null}
+      {showBib?<div className="mt-3 max-h-80 space-y-2 overflow-auto">{m.bib.length?m.bib.map((entry,index)=><div key={`${entry}-${index}`} className="rounded-md border border-slate-800 bg-slate-900/60 p-2 text-[11px] text-slate-300">{entry}</div>):<div className="text-xs text-slate-400">No hay fuentes trazables suficientes.</div>}</div>:null}
     </div>
 
-    <div className={"rounded-xl border p-3 text-[10px] "+(m.gate?"border-emerald-500/30 bg-emerald-500/10 text-emerald-200":"border-slate-800 bg-slate-950 text-slate-500")}>
+    <div className={"rounded-xl border p-3 text-[10px] "+(m.gate?"border-emerald-500/30 bg-emerald-500/10 text-emerald-200":"border-slate-800 bg-slate-950 text-slate-400")}>
       <b>PROVENANCE GATE: </b>{m.gate?"PASS · claims verificables con evidencia y fuentes trazables.":`WAIT · ${m.unsupported.length} claims sin respaldo y ${m.invalid.length} fuentes incompletas.`}
     </div>
   </div>;

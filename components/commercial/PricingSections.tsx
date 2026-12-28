@@ -28,12 +28,12 @@ export const CreditPacks: React.FC<{ items: CatalogItem[] }> = ({ items }) => {
                 <tr key={c.code} className="border-t border-slate-800">
                   <td className="py-2 text-slate-200">{c.name}</td>
                   <td className="py-2 text-right font-black text-amber-200">{c.credits} créditos</td>
-                  <td className="py-2 pl-3 text-right text-xs text-slate-500">por {c.limits?.unit ?? "operación"}</td>
+                  <td className="py-2 pl-3 text-right text-xs text-slate-400">por {c.limits?.unit ?? "operación"}</td>
                 </tr>
               ))}
             </tbody>
           </table>
-          <p className="mt-3 text-xs text-slate-500">Un libro nuevo (índice, propuesta, introducción y capítulos) nunca consume más que «Generar libro completo». Volver a generar un capítulo cuenta como reescritura.</p>
+          <p className="mt-3 text-xs text-slate-400">Un libro nuevo (índice, propuesta, introducción y capítulos) nunca consume más que «Generar libro completo». Volver a generar un capítulo cuenta como reescritura.</p>
         </div>
       )}
     </>

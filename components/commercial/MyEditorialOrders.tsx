@@ -85,7 +85,7 @@ const OrderDetail: React.FC<{ orderId: string; onBack: () => void }> = ({ orderI
         <p className="mt-3 text-sm text-slate-300">{stageClientText(order.status)}</p>
         <ol className="mt-4 grid gap-1 text-xs md:grid-cols-2">
           {EDITORIAL_STAGES.map((s, i) => (
-            <li key={s.code} className={i < current ? "text-emerald-300" : i === current ? "font-black text-amber-200" : "text-slate-500"}>
+            <li key={s.code} className={i < current ? "text-emerald-300" : i === current ? "font-black text-amber-200" : "text-slate-400"}>
               {i < current ? "✓" : i === current ? "●" : "○"} {s.label}
             </li>
           ))}
@@ -159,7 +159,7 @@ const OrderDetail: React.FC<{ orderId: string; onBack: () => void }> = ({ orderI
         <ul className="mt-3 space-y-3 text-sm">
           {events.map((ev) => (
             <li key={ev.id} className="border-l-2 border-slate-700 pl-3">
-              <div className="text-xs text-slate-500">{fmtDate(ev.created_at)}</div>
+              <div className="text-xs text-slate-400">{fmtDate(ev.created_at)}</div>
               {ev.kind === "STATUS" ? (
                 <div className="text-slate-200">Etapa: {stageLabel(ev.to_status ?? "")}</div>
               ) : (
@@ -167,9 +167,10 @@ const OrderDetail: React.FC<{ orderId: string; onBack: () => void }> = ({ orderI
               )}
             </li>
           ))}
-          {!events.length && <li className="text-slate-500">Aún no hay movimientos.</li>}
+          {!events.length && <li className="text-slate-400">Aún no hay movimientos.</li>}
         </ul>
         <textarea
+          aria-label="Mensaje para el equipo"
           className="mt-4 w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-slate-100"
           placeholder={canClientRequestChanges(order) ? "Describe los ajustes que necesitas…" : "Escribe un mensaje al equipo…"}
           value={text}

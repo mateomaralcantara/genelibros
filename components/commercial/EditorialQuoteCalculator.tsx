@@ -32,7 +32,7 @@ const EditorialQuoteCalculator: React.FC<{ onUse: (amountUsd: number, summary: s
     getEditorialQuoteSettings().then(setSettings).catch(() => setSettings(null));
   }, []);
   const result = useMemo(() => (settings ? quoteEditorial(q, settings) : null), [q, settings]);
-  if (!settings || !result) return <div className="text-xs text-slate-500">Cotizador no disponible (ejecuta la migración de precios).</div>;
+  if (!settings || !result) return <div className="text-xs text-slate-400">Cotizador no disponible (ejecuta la migración de precios).</div>;
 
   const summary = result.lines.map((l) => `• ${l.label}: ${formatUsd(l.usd)}`).join("\n");
 

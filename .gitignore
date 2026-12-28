@@ -199,3 +199,7 @@ patch_vite_gemini_env.py
 .genelibros-index-*
 .salvage/
 exports/
+
+# Playwright
+test-results/
+playwright-report/

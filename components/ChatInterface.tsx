@@ -1,10 +1,10 @@
 
-import React, { useState, useRef, useEffect } from 'react';
-import ReactMarkdown from 'react-markdown';
-import remarkGfm from 'remark-gfm';
+import React, { Suspense, lazy, useState, useRef, useEffect } from 'react';
 import type { ChatMessage } from '../types';
 import { UserIcon, BotIcon, SendIcon, AlertTriangleIcon } from './Icons';
-import PromptPlanner from './PromptPlanner';
+
+const Markdown = lazy(() => import('./Markdown'));
+const PromptPlanner = lazy(() => import('./PromptPlanner'));
 
 interface ChatInterfaceProps {
   messages: ChatMessage[];
@@ -80,9 +80,9 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
               }`}
             >
               <div className="prose prose-invert prose-sm md:prose-base prose-pre:bg-slate-900/50 prose-pre:p-4 prose-pre:rounded-md">
-                <ReactMarkdown remarkPlugins={[remarkGfm]}>
-                  {msg.content}
-                </ReactMarkdown>
+                <Suspense fallback={<p>{msg.content.replace(/\*\*/g, '')}</p>}>
+                  <Markdown>{msg.content}</Markdown>
+                </Suspense>
               </div>
             </div>
              {msg.role === 'user' && (
@@ -97,13 +97,14 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
 
       <div className="p-4 border-t border-slate-700 bg-slate-800/50">
         {error && (
-            <div className="mb-2 p-3 bg-red-900/50 border border-red-500/50 rounded-lg text-red-300 text-sm flex items-center gap-2">
+            <div role="alert" className="mb-2 p-3 bg-red-900/50 border border-red-500/50 rounded-lg text-red-300 text-sm flex items-center gap-2">
                 <AlertTriangleIcon className="w-4 h-4"/>
                 <span>{error}</span>
             </div>
         )}
         {plannerOpen ? (
           <div className="mb-3">
+            <Suspense fallback={<p className="text-xs text-slate-400">Cargando…</p>}>
             <PromptPlanner
               disabled={isLoading}
               onClose={() => setPlannerOpen(false)}
@@ -116,6 +117,7 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
                 setInputText(prompt);
               }}
             />
+            </Suspense>
           </div>
         ) : (
           <div className="mb-2 flex flex-wrap items-center gap-2 text-xs text-slate-400">
@@ -131,7 +133,7 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
           </div>
         )}
         <form onSubmit={handleSend} className="relative">
-          <textarea
+          <textarea aria-label="Escribe tu comando aquí... (ej. NUEVO LIBRO: una guía sobre...)"
             value={inputText}
             onChange={(e) => setInputText(e.target.value)}
             onKeyDown={handleKeyDown}
@@ -142,6 +144,7 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
           />
           <button
             type="submit"
+            aria-label="Enviar"
             disabled={isLoading || !inputText.trim()}
             className="absolute right-3 top-1/2 -translate-y-1/2 p-2 rounded-full bg-indigo-600 text-white hover:bg-indigo-500 disabled:bg-slate-600 disabled:cursor-not-allowed transition-colors"
           >

@@ -18,7 +18,7 @@ import {
 const input =
   "w-full rounded-lg border border-slate-600 bg-slate-800 px-3 py-2 text-sm text-slate-100 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500";
 const label = "block text-xs font-bold text-slate-300";
-const hint = "mt-0.5 text-[11px] font-normal text-slate-500";
+const hint = "mt-0.5 text-[11px] font-normal text-slate-400";
 
 const STEPS = ["Tu idea", "Lector y estilo", "Estructura"] as const;
 
@@ -67,7 +67,7 @@ const PromptPlanner: React.FC<{
               </select>
             </label>
             <label className={label}>
-              Título de trabajo <span className="font-normal text-slate-500">(opcional)</span>
+              Título de trabajo <span className="font-normal text-slate-400">(opcional)</span>
               <input className={`${input} mt-1`} value={plan.workingTitle} onChange={(e) => set("workingTitle", e.target.value)} placeholder="Déjalo vacío y te proponemos uno" />
             </label>
             <label className={`${label} md:col-span-2`}>
@@ -76,7 +76,7 @@ const PromptPlanner: React.FC<{
               <textarea className={`${input} mt-1 min-h-[90px]`} value={plan.idea} onChange={(e) => set("idea", e.target.value)} placeholder="Ej.: Cómo pasé de empleado a emprendedor en República Dominicana y los 7 errores que todo principiante debe evitar." />
             </label>
             <label className={`${label} md:col-span-2`}>
-              ¿Qué debe lograr el lector? <span className="font-normal text-slate-500">(opcional)</span>
+              ¿Qué debe lograr el lector? <span className="font-normal text-slate-400">(opcional)</span>
               <input className={`${input} mt-1`} value={plan.goal} onChange={(e) => set("goal", e.target.value)} placeholder="Ej.: Que abra su primer negocio con un plan claro y sin endeudarse." />
             </label>
           </>
@@ -109,15 +109,15 @@ const PromptPlanner: React.FC<{
               </label>
             )}
             <label className={`${label} md:col-span-2`}>
-              Autores o libros que te inspiran <span className="font-normal text-slate-500">(opcional)</span>
+              Autores o libros que te inspiran <span className="font-normal text-slate-400">(opcional)</span>
               <input className={`${input} mt-1`} value={plan.references} onChange={(e) => set("references", e.target.value)} placeholder="Ej.: con el estilo directo de «Hábitos atómicos»" />
             </label>
             <label className={label}>
-              Debe incluir <span className="font-normal text-slate-500">(opcional)</span>
+              Debe incluir <span className="font-normal text-slate-400">(opcional)</span>
               <input className={`${input} mt-1`} value={plan.mustInclude} onChange={(e) => set("mustInclude", e.target.value)} placeholder="Ej.: ejercicios al final de cada capítulo" />
             </label>
             <label className={label}>
-              Evitar <span className="font-normal text-slate-500">(opcional)</span>
+              Evitar <span className="font-normal text-slate-400">(opcional)</span>
               <input className={`${input} mt-1`} value={plan.avoid} onChange={(e) => set("avoid", e.target.value)} placeholder="Ej.: tecnicismos, temas políticos" />
             </label>
           </>
@@ -136,7 +136,7 @@ const PromptPlanner: React.FC<{
               </select>
             </label>
             <label className={`${label} md:col-span-2`}>
-              ¿Ya tienes títulos de capítulos? <span className="font-normal text-slate-500">(opcional, uno por línea)</span>
+              ¿Ya tienes títulos de capítulos? <span className="font-normal text-slate-400">(opcional, uno por línea)</span>
               <textarea className={`${input} mt-1 min-h-[80px]`} value={plan.chapterTitles} onChange={(e) => set("chapterTitles", e.target.value)} placeholder={"El día que renuncié\nLos números no mienten\n…"} />
             </label>
           </>
@@ -169,7 +169,7 @@ const PromptPlanner: React.FC<{
             <button type="button" disabled={problems.length > 0} onClick={() => onEdit(prompt)} className="rounded-lg bg-slate-800 px-3 py-2 text-xs font-black uppercase tracking-widest text-slate-200 hover:bg-slate-700 disabled:opacity-50">
               Revisar y editar
             </button>
-            <button type="button" disabled={disabled || problems.length > 0} onClick={() => onUse(prompt)} className="rounded-lg bg-emerald-600 px-3 py-2 text-xs font-black uppercase tracking-widest text-white hover:bg-emerald-500 disabled:opacity-50">
+            <button type="button" disabled={disabled || problems.length > 0} onClick={() => onUse(prompt)} className="rounded-lg bg-emerald-700 px-3 py-2 text-xs font-black uppercase tracking-widest text-white hover:bg-emerald-600 disabled:opacity-50">
               Crear mi libro
             </button>
           </>

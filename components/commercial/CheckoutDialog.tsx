@@ -13,6 +13,7 @@ import {
   type PaymentConfig,
   type PaymentMethods,
 } from "../../src/data/paymentsRepo";
+import { useDialog } from "../../src/hooks/useDialog";
 import { formatUsd } from "../../src/lib/commercial/pricing";
 
 export type CheckoutTarget =
@@ -92,6 +93,7 @@ const PaypalButtons: React.FC<{ clientId: string; target: CheckoutTarget; onPaid
 };
 
 const CheckoutDialog: React.FC<{ target: CheckoutTarget; onClose: () => void; onViewPayments?: () => void }> = ({ target, onClose, onViewPayments }) => {
+  const dialogRef = useDialog<HTMLDivElement>(onClose);
   const [config, setConfig] = useState<PaymentConfig | null>(null);
   const [methods, setMethods] = useState<PaymentMethods | null>(null);
   const [tab, setTab] = useState<"paypal" | "transfer">("paypal");
@@ -127,7 +129,7 @@ const CheckoutDialog: React.FC<{ target: CheckoutTarget; onClose: () => void; on
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4" role="dialog" aria-modal="true">
+    <div ref={dialogRef} aria-label={`Pagar ${target.name}`} className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4" role="dialog" aria-modal="true">
       <div className="max-h-[92vh] w-full max-w-lg overflow-y-auto rounded-2xl border border-slate-700 bg-slate-950 p-6 text-slate-100 shadow-2xl">
         <div className="flex items-start justify-between gap-4">
           <div>
@@ -181,7 +183,7 @@ const CheckoutDialog: React.FC<{ target: CheckoutTarget; onClose: () => void; on
                       onPending={() => setState("pending")}
                       onError={setError}
                     />
-                    <p className="mt-2 text-[11px] text-slate-500">Pago seguro procesado por PayPal. No guardamos los datos de tu tarjeta.</p>
+                    <p className="mt-2 text-[11px] text-slate-400">Pago seguro procesado por PayPal. No guardamos los datos de tu tarjeta.</p>
                   </div>
                 )}
 
@@ -202,7 +204,7 @@ const CheckoutDialog: React.FC<{ target: CheckoutTarget; onClose: () => void; on
                         <p className="text-slate-300">
                           Transfiere exactamente <b>{amountLabel}</b> y escribe aquí el número de referencia o confirmación de tu banco.
                         </p>
-                        <input className={input} placeholder="Referencia de la transferencia" value={reference} onChange={(e) => setReference(e.target.value)} />
+                        <input aria-label="Referencia de la transferencia" className={input} placeholder="Referencia de la transferencia" value={reference} onChange={(e) => setReference(e.target.value)} />
                         <button type="button" disabled={busy || !reference.trim()} onClick={() => run(async () => { await reportTransfer(transferId!, reference); setState("transfer_reported"); })} className={`${btn} w-full bg-amber-500 text-slate-950 hover:bg-amber-400`}>
                           Ya transferí
                         </button>
@@ -220,7 +222,7 @@ const CheckoutDialog: React.FC<{ target: CheckoutTarget; onClose: () => void; on
           </>
         )}
 
-        {error && <div className="mt-4 rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-2 text-sm text-red-200">{error}</div>}
+        {error && <div role="alert" className="mt-4 rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-2 text-sm text-red-200">{error}</div>}
 
         <div className="mt-6 flex justify-end gap-2">
           {onViewPayments && (

@@ -39,9 +39,6 @@ export const AccessProcessingScreen: React.FC<AccessProcessingScreenProps> = ({
           <div className="text-amber-200 text-sm font-bold">
             ⏳ Procesando. Nos pondremos en contacto lo antes posible.
           </div>
-          <div className="mt-2 text-xs text-amber-100/80">
-            Gate activo: el usuario entra y solo pasa cuando <span className="font-mono">profiles.has_access = true</span>.
-          </div>
         </div>
 
         <div className="mt-4 rounded-2xl border border-slate-700 bg-slate-950/50 p-4">

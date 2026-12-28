@@ -438,3 +438,60 @@ begin
   reset role;
 end $$;
 select 'CREDITS OK';
+
+-- ---------- Reembolsos (20261123) ----------
+do $$
+declare u uuid := '7a7a7a7a-0000-4000-8000-000000000001'; adm uuid := '7a7a7a7a-0000-4000-8000-000000000002'; p uuid; p2 uuid; b integer; s text;
+begin
+  perform set_config('request.jwt.claim.role', 'service_role', true);
+  insert into auth.users(id) values (u), (adm) on conflict do nothing;
+  insert into public.app_roles(user_id, role) values (adm, 'admin') on conflict do nothing;
+  insert into public.payment_orders(user_id, purpose, amount, currency, provider, idempotency_key, credits)
+  values (u, 'CREDITS', 20, 'USD', 'PAYPAL', 'PAYPAL:rf1', 200) returning id into p;
+  begin
+    perform public.apply_payment_refund(p, 'PAYPAL', 'RF0', 5, 'USD');
+    raise exception 'Se reembolsó un pedido sin pagar';
+  exception when raise_exception then if sqlerrm not like 'El pedido no está pagado%' then raise; end if; end;
+  perform public.record_provider_payment(p, 'PAYPAL', 'CAP-RF', 20, 'USD');
+
+  -- Parcial: retira la cuarta parte. Repetir el aviso no hace nada.
+  s := public.apply_payment_refund(p, 'PAYPAL', 'RF1', 5, 'USD');
+  perform public.apply_payment_refund(p, 'PAYPAL', 'RF1', 5, 'USD');
+  select balance into b from public.credit_balances where user_id = u;
+  if s <> 'PARTIALLY_REFUNDED' or b <> 150 then raise exception 'Parcial: % %', s, b; end if;
+  begin
+    perform public.apply_payment_refund(p, 'PAYPAL', 'RF2', 16, 'USD');
+    raise exception 'Reembolsó más de lo pagado';
+  exception when raise_exception then if sqlerrm not like 'El reembolso supera%' then raise; end if; end;
+
+  -- Total tras gastar: retira solo lo que queda, sin dejar saldo negativo.
+  perform public.credit_charge(u, 'REWRITE');
+  s := public.apply_payment_refund(p, 'PAYPAL', 'RF3', 15, 'USD');
+  select balance into b from public.credit_balances where user_id = u;
+  if s <> 'REFUNDED' or b <> 0 then raise exception 'Total: % %', s, b; end if;
+  if not public.credit_is_metered(u) then raise exception 'Tras el reembolso quedó con uso ilimitado'; end if;
+
+  -- Transferencia: solo admin, sin tocar otras compras del cliente.
+  insert into public.payment_orders(user_id, purpose, amount, currency, provider, idempotency_key, credits, status)
+  values (u, 'CREDITS', 10, 'USD', 'MANUAL_TRANSFER', 'TRANSFER:rf', 100, 'PAID') returning id into p2;
+  perform public.fulfill_payment_order(p2);
+  perform public.admin_adjust_credits(u, 7, 'Cortesía');
+  set local role authenticated;
+  perform set_config('request.jwt.claim.role', 'authenticated', true);
+  perform set_config('request.jwt.claim.sub', u::text, true);
+  begin
+    perform public.admin_record_transfer_refund(p2, 10, 'DEV-1');
+    raise exception 'Un cliente registró un reembolso';
+  exception when insufficient_privilege then null; end;
+  begin
+    perform public.apply_payment_refund(p2, 'MANUAL_TRANSFER', 'DEV-1', 10, 'USD');
+    raise exception 'Un cliente llamó al núcleo de reembolsos';
+  exception when insufficient_privilege then null; end;
+  perform set_config('request.jwt.claim.sub', adm::text, true);
+  s := public.admin_record_transfer_refund(p2, 10, 'DEV-1');
+  reset role;
+  select balance into b from public.credit_balances where user_id = u;
+  if s <> 'REFUNDED' or b <> 7 then raise exception 'Transferencia: % %', s, b; end if;
+  if exists (select 1 from public.credit_ledger group by user_id having sum(delta) <> sum(remaining)) then raise exception 'Movimientos descuadrados'; end if;
+end $$;
+select 'REEMBOLSOS OK';

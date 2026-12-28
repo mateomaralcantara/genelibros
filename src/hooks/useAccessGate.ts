@@ -4,7 +4,8 @@
 // (src/server/request-guard.ts); esto solo decide qué pantalla mostrar.
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { supabase } from "../lib/supabase";
+import { authLinkFailed, openedFromRecoveryLink, supabase } from "../lib/supabase";
+import { authErrorMessage } from "../lib/authErrors";
 import { getSession } from "../data/repo";
 import { ensureString, normalizeError } from "../lib/editor";
 import type { AuthMode } from "../../components/AuthGate";
@@ -42,6 +43,9 @@ export function useAccessGate({ setError, onSignedOut }: UseAccessGateOptions) {
 
   const [authBusy, setAuthBusy] = useState(false);
   const [authNotice, setAuthNotice] = useState<string | null>(null);
+  // Entró con el enlace de "olvidé mi contraseña": primero elige una nueva.
+  const [recovering, setRecovering] = useState(openedFromRecoveryLink);
+  const linkFailed = authLinkFailed;
 
   // approval gate
   const [profile, setProfile] = useState<AccessProfile | null>(null);
@@ -63,7 +67,8 @@ export function useAccessGate({ setError, onSignedOut }: UseAccessGateOptions) {
       }
     })();
 
-    const { data: sub } = supabase.auth.onAuthStateChange((_event, newSession) => {
+    const { data: sub } = supabase.auth.onAuthStateChange((event, newSession) => {
+      if (event === "PASSWORD_RECOVERY") setRecovering(true);
       setSession(newSession);
 
       if (!newSession) {
@@ -85,6 +90,10 @@ export function useAccessGate({ setError, onSignedOut }: UseAccessGateOptions) {
     const uid = session?.user?.id ?? null;
     const em = session?.user?.email ?? "";
     if (!uid) return;
+    // Si confirmó el correo más tarde, el formulario ya no está: los datos van en la cuenta.
+    const meta = (session?.user?.user_metadata ?? {}) as Record<string, unknown>;
+    const nameNow = fullName.trim() || ensureString(meta.full_name, "").trim();
+    const phoneNow = phone.trim() || ensureString(meta.phone, "").trim();
 
     setGateBusy(true);
     try {
@@ -103,8 +112,8 @@ export function useAccessGate({ setError, onSignedOut }: UseAccessGateOptions) {
         const { error: insertProfileErr } = await supabase.from("profiles").insert({
           user_id: uid,
           email: em,
-          full_name: fullName.trim() || null,
-          phone: phone.trim() || null,
+          full_name: nameNow || null,
+          phone: phoneNow || null,
           // NO mandamos has_access desde el cliente.
           // La DB lo deja en false por default y solo el admin/backend lo cambia a true.
         });
@@ -123,8 +132,8 @@ export function useAccessGate({ setError, onSignedOut }: UseAccessGateOptions) {
         const profilePatch: Record<string, string | null> = {};
 
         if (em && em !== (pData as Record<string, unknown>).email) profilePatch.email = em;
-        if (fullName.trim() && fullName.trim() !== ((pData as Record<string, unknown>).full_name ?? "")) profilePatch.full_name = fullName.trim();
-        if (phone.trim() && phone.trim() !== ((pData as Record<string, unknown>).phone ?? "")) profilePatch.phone = phone.trim();
+        if (nameNow && nameNow !== ((pData as Record<string, unknown>).full_name ?? "")) profilePatch.full_name = nameNow;
+        if (phoneNow && phoneNow !== ((pData as Record<string, unknown>).phone ?? "")) profilePatch.phone = phoneNow;
 
         if (Object.keys(profilePatch).length > 0) {
           const { error: updateProfileErr } = await supabase
@@ -167,8 +176,8 @@ export function useAccessGate({ setError, onSignedOut }: UseAccessGateOptions) {
         const { error: insertRequestErr } = await supabase.from("access_requests").insert({
           user_id: uid,
           email: em,
-          full_name: fullName.trim() || ((pData as Record<string, unknown>)?.full_name ?? null),
-          phone: phone.trim() || ((pData as Record<string, unknown>)?.phone ?? null),
+          full_name: nameNow || ((pData as Record<string, unknown>)?.full_name ?? null),
+          phone: phoneNow || ((pData as Record<string, unknown>)?.phone ?? null),
           status: "PENDING",
         });
 
@@ -192,7 +201,7 @@ export function useAccessGate({ setError, onSignedOut }: UseAccessGateOptions) {
     } finally {
       setGateBusy(false);
     }
-  }, [fullName, phone, session?.user?.email, session?.user?.id]);
+  }, [fullName, phone, session?.user?.email, session?.user?.id, session?.user?.user_metadata]);
 
   useEffect(() => {
     if (!session) return;
@@ -213,7 +222,7 @@ export function useAccessGate({ setError, onSignedOut }: UseAccessGateOptions) {
       setSession(data.session);
       await refreshApprovalStatus();
     } catch (e) {
-      setError(normalizeError(e));
+      setError(authErrorMessage(e));
     } finally {
       setAuthBusy(false);
     }
@@ -232,10 +241,18 @@ export function useAccessGate({ setError, onSignedOut }: UseAccessGateOptions) {
       if (!name) throw new Error("Escribe tu nombre.");
       if (!ph) throw new Error("Escribe tu WhatsApp/teléfono.");
 
-      const { data, error: upErr } = await supabase.auth.signUp({ email: e, password });
+      const { data, error: upErr } = await supabase.auth.signUp({
+        email: e,
+        password,
+        options: { data: { full_name: name, phone: ph }, emailRedirectTo: window.location.origin },
+      });
       if (upErr) throw upErr;
 
-      if (!data.session) throw new Error('Tu Supabase tiene "Confirm email" activado. Desactívalo para flujo inmediato.');
+      // Con "Confirm email" activo en Supabase, la sesión empieza al abrir el correo.
+      if (!data.session) {
+        setAuthNotice(`Te enviamos un correo a ${e}. Ábrelo y pulsa el enlace para activar tu cuenta. Si no llega, mira en spam o inicia sesión si ya tenías cuenta.`);
+        return;
+      }
 
       setSession(data.session);
 
@@ -297,11 +314,43 @@ export function useAccessGate({ setError, onSignedOut }: UseAccessGateOptions) {
 
       await refreshApprovalStatus();
     } catch (e) {
-      setError(normalizeError(e));
+      setError(authErrorMessage(e));
     } finally {
       setAuthBusy(false);
     }
   }, [email, fullName, password, phone, refreshApprovalStatus]);
+
+  const handleForgot = useCallback(async () => {
+    setError(null);
+    setAuthNotice(null);
+    setAuthBusy(true);
+    try {
+      const e = email.trim();
+      if (!e) throw new Error("Escribe tu correo.");
+      const { error: resetErr } = await supabase.auth.resetPasswordForEmail(e, { redirectTo: window.location.origin });
+      if (resetErr) throw resetErr;
+      // No se dice si la cuenta existe.
+      setAuthNotice(`Si ${e} tiene una cuenta, le llegará un enlace para crear una contraseña nueva. Mira también en spam.`);
+    } catch (e) {
+      setError(authErrorMessage(e));
+    } finally {
+      setAuthBusy(false);
+    }
+  }, [email, setError]);
+
+  const handleNewPassword = useCallback(async (next: string) => {
+    setError(null);
+    setAuthBusy(true);
+    try {
+      const { error: updateErr } = await supabase.auth.updateUser({ password: next });
+      if (updateErr) throw updateErr;
+      setRecovering(false);
+    } catch (e) {
+      setError(authErrorMessage(e));
+    } finally {
+      setAuthBusy(false);
+    }
+  }, [setError]);
 
   return {
     session,
@@ -324,5 +373,9 @@ export function useAccessGate({ setError, onSignedOut }: UseAccessGateOptions) {
     refreshApprovalStatus,
     handleSignIn,
     handleSignUp,
+    handleForgot,
+    recovering,
+    handleNewPassword,
+    linkFailed,
   };
 }

@@ -254,8 +254,8 @@ const ServicesHub: React.FC<{ onBack?: () => void; onOpenAdmin?: () => void }> =
             "Planes periódicos configurables.",
             "Créditos mensuales y límites de producción.",
             "Créditos adicionales cuando los necesites.",
-            "Renovación automática con tu autorización.",
-            "Actualiza o cancela tu plan cuando quieras.",
+            "Sin cobros automáticos: pagas mes a mes y renuevas cuando quieras.",
+            "Cambia de plan en cualquier renovación.",
             "Historial de consumo.",
           ]}
         >
