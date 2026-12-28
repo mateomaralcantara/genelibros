@@ -131,6 +131,15 @@ describe("guardPaidRequest (acceso + límite de uso)", () => {
     vi.stubEnv("RATE_LIMIT_FAIL_CLOSED", "true");
     await expect(guardPaidRequest(user, "research")).rejects.toMatchObject({ statusCode: 503 });
   });
+
+  it("en producción rechaza si no puede comprobar la cuota, salvo emergencia explícita", async () => {
+    db.profile = { has_access: true };
+    db.quotaError = { message: "timeout" };
+    vi.stubEnv("VERCEL_ENV", "production");
+    await expect(guardPaidRequest(user, "composer")).rejects.toMatchObject({ statusCode: 503 });
+    vi.stubEnv("RATE_LIMIT_FAIL_OPEN", "true");
+    await expect(guardPaidRequest(user, "composer")).resolves.toBeUndefined();
+  });
 });
 
 describe("assertPublicUrl — protección SSRF", () => {

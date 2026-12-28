@@ -3,7 +3,8 @@ import type { ErrorLike } from "../src/lib/error-like.js";
 //   GET  /api/payments?action=config            → métodos disponibles (PayPal: client id público)
 //   POST /api/payments?action=paypal-create     → crea el pedido y la orden de PayPal (usuario)
 //   POST /api/payments?action=paypal-capture    → captura en el servidor y entrega (usuario)
-//   POST /api/payments?action=paypal-webhook    → respaldo firmado por PayPal
+//   POST /api/payments?action=paypal-refund     → reembolso total o parcial (admin)
+//   POST /api/payments?action=paypal-webhook    → respaldo firmado por PayPal (cobros y reembolsos)
 //
 // Un pedido nunca se marca pagado por una redirección del navegador: solo
 // cuando PayPal confirma la captura (respuesta del servidor o webhook firmado).
@@ -11,7 +12,7 @@ import type { ErrorLike } from "../src/lib/error-like.js";
 
 import { createClient } from "@supabase/supabase-js";
 import { requireUserOrWorker } from "../src/server/request-auth.js";
-import { capturePaypalOrder, createPaypalOrder, paypalConfig, readCapture, verifyPaypalWebhook, PaypalError } from "../src/server/paypal.js";
+import { capturePaypalOrder, createPaypalOrder, paypalConfig, readCapture, readRefundEvent, refundPaypalCapture, verifyPaypalWebhook, PaypalError } from "../src/server/paypal.js";
 
 function admin() {
   const url = process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL || "";
@@ -129,6 +130,56 @@ async function handleCapture(req: unknown, res: any) {
   return res.status(200).json({ status });
 }
 
+async function recordRefund(db: ReturnType<typeof admin>, orderId: string, r: { refundId: string; amount: number; currency: string }, actor: string | null, raw: unknown): Promise<string> {
+  const { data, error } = await db.rpc("apply_payment_refund", {
+    p_payment_id: orderId,
+    p_provider: "PAYPAL",
+    p_refund_id: r.refundId,
+    p_amount: r.amount,
+    p_currency: r.currency,
+    p_actor: actor,
+    p_raw: raw,
+  });
+  if (error) throw new Error(`No se pudo registrar el reembolso ${r.refundId}: ${error.message}`);
+  return String(data);
+}
+
+async function handleRefund(req: unknown, res: any) {
+  const uid = await userId(req);
+  const db = admin();
+  const { data: role } = await db.from("app_roles").select("role").eq("user_id", uid).eq("role", "admin").maybeSingle();
+  if (!role) return res.status(403).json({ error: "Solo un administrador puede reembolsar." });
+  const cfg = paypalConfig();
+  if (!cfg) return res.status(409).json({ error: "PayPal no está configurado." });
+
+  const { paymentOrderId, amount: rawAmount } = body(req);
+  if (!UUID_RE.test(String(paymentOrderId || ""))) return res.status(400).json({ error: "Pedido inválido" });
+  // Falla aquí, antes de mover dinero, si falta la migración 20261123.
+  const { data: pay, error } = await db.from("payment_orders").select("id, status, amount, currency, provider, refunded_amount").eq("id", paymentOrderId).maybeSingle();
+  if (error) throw new Error(`No se pudo leer el pedido (¿migración 20261123 aplicada?): ${error.message}`);
+  if (!pay || pay.provider !== "PAYPAL") return res.status(404).json({ error: "Pedido de PayPal no encontrado" });
+  if (!["PAID", "PARTIALLY_REFUNDED"].includes(pay.status)) return res.status(409).json({ error: "Este pedido no se puede reembolsar." });
+
+  const refunded = Number(pay.refunded_amount) || 0;
+  const left = Math.round((Number(pay.amount) - refunded) * 100) / 100;
+  const amount = rawAmount == null ? left : Math.round(Number(rawAmount) * 100) / 100;
+  if (!(amount > 0) || amount > left) return res.status(400).json({ error: `El importe debe estar entre 0.01 y ${left.toFixed(2)}.` });
+
+  const { data: charge } = await db.from("payment_transactions").select("provider_transaction_id").eq("payment_order_id", pay.id).eq("provider", "PAYPAL").eq("kind", "CHARGE").maybeSingle();
+  if (!charge) return res.status(409).json({ error: "No consta el cobro de PayPal de este pedido." });
+
+  const refund = await refundPaypalCapture(cfg, {
+    captureId: charge.provider_transaction_id,
+    amount,
+    currency: pay.currency,
+    requestId: `refund-${pay.id}-${Math.round(refunded * 100)}-${Math.round(amount * 100)}`,
+  });
+  // Pendiente en PayPal: lo registra el webhook cuando se complete.
+  if (!refund.completed) return res.status(200).json({ status: "PENDING" });
+  const status = await recordRefund(db, pay.id, { refundId: refund.id, amount, currency: pay.currency }, uid, { source: "admin" });
+  return res.status(200).json({ status });
+}
+
 async function handleWebhook(req: any, res: any) {
   const cfg = paypalConfig();
   if (!cfg) return res.status(200).json({ ignored: true });
@@ -151,6 +202,15 @@ async function handleWebhook(req: any, res: any) {
       });
     }
   }
+  if (event?.event_type === "PAYMENT.CAPTURE.REFUNDED" || event?.event_type === "PAYMENT.CAPTURE.REVERSED") {
+    const refund = readRefundEvent(event.resource);
+    if (refund?.captureId) {
+      const db = admin();
+      const { data: charge, error } = await db.from("payment_transactions").select("payment_order_id").eq("provider", "PAYPAL").eq("kind", "CHARGE").eq("provider_transaction_id", refund.captureId).maybeSingle();
+      if (error) throw new Error(`No se pudo buscar el cobro: ${error.message}`); // 500: PayPal reintenta
+      if (charge) await recordRefund(db, charge.payment_order_id, refund, null, { webhook_event_id: event.id, event_type: event.event_type });
+    }
+  }
   return res.status(200).json({ received: true });
 }
 
@@ -161,6 +221,7 @@ export default async function handler(req: any, res: any) {
     if (req.method !== "POST") return res.status(405).json({ error: "Method not allowed" });
     if (action === "paypal-create") return await handleCreate(req, res);
     if (action === "paypal-capture") return await handleCapture(req, res);
+    if (action === "paypal-refund") return await handleRefund(req, res);
     if (action === "paypal-webhook") return await handleWebhook(req, res);
     return res.status(404).json({ error: "Acción desconocida" });
   } catch (error_: unknown) {

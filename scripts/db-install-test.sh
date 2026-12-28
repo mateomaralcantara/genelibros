@@ -18,6 +18,7 @@ echo "✅ Esquema instalado y prueba de humo OK"
 balances() { psql "$DATABASE_URL" -At -c "select user_id, balance from public.credit_balances order by 1"; }
 before=$(balances)
 run supabase/migrations/20261122_credit_consumption.sql
+run supabase/migrations/20261123_refunds.sql
 [ "$before" = "$(balances)" ] || { echo "❌ Re-ejecutar la migración cambió los saldos"; exit 1; }
 
 # Cobros simultáneos: el saldo nunca queda negativo ni se cobra de más.

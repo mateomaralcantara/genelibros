@@ -69,24 +69,24 @@ const EditorialRequestForm: React.FC<{ onCancel: () => void; onCreated: () => vo
       <p className="text-sm text-slate-400">No necesitas tenerlo todo claro: un asesor editorial te ayudará a definirlo.</p>
 
       <div className="grid gap-4 md:grid-cols-3">
-        <div><label className={label}>Nombre *</label><input className={input} value={f.contact_name} onChange={set("contact_name")} /></div>
-        <div><label className={label}>Email *</label><input type="email" className={input} value={f.contact_email} onChange={set("contact_email")} /></div>
-        <div><label className={label}>WhatsApp / teléfono</label><input className={input} value={f.contact_phone} onChange={set("contact_phone")} /></div>
+        <div><label className={label}>Nombre *</label><input aria-label="Nombre" className={input} value={f.contact_name} onChange={set("contact_name")} /></div>
+        <div><label className={label}>Email *</label><input aria-label="Email" type="email" className={input} value={f.contact_email} onChange={set("contact_email")} /></div>
+        <div><label className={label}>WhatsApp / teléfono</label><input aria-label="WhatsApp / teléfono" className={input} value={f.contact_phone} onChange={set("contact_phone")} /></div>
       </div>
 
-      <div><label className={label}>Título provisional</label><input className={input} value={f.working_title} onChange={set("working_title")} placeholder="Si ya tienes uno" /></div>
+      <div><label className={label}>Título provisional</label><input aria-label="Título provisional" className={input} value={f.working_title} onChange={set("working_title")} placeholder="Si ya tienes uno" /></div>
       <div>
         <label className={label}>Tu idea, historia o conocimiento *</label>
-        <textarea className={`${input} min-h-[140px]`} value={f.idea} onChange={set("idea")} placeholder="¿De qué trata? ¿Qué quieres contar o enseñar?" />
+        <textarea aria-label="Tu idea, historia o conocimiento" className={`${input} min-h-[140px]`} value={f.idea} onChange={set("idea")} placeholder="¿De qué trata? ¿Qué quieres contar o enseñar?" />
       </div>
       <div className="grid gap-4 md:grid-cols-2">
-        <div><label className={label}>Propósito del libro</label><textarea className={input} value={f.purpose} onChange={set("purpose")} placeholder="Inspirar, enseñar, dejar un legado, posicionar tu marca…" /></div>
-        <div><label className={label}>Público objetivo</label><textarea className={input} value={f.audience} onChange={set("audience")} placeholder="¿Quién lo va a leer?" /></div>
+        <div><label className={label}>Propósito del libro</label><textarea aria-label="Propósito del libro" className={input} value={f.purpose} onChange={set("purpose")} placeholder="Inspirar, enseñar, dejar un legado, posicionar tu marca…" /></div>
+        <div><label className={label}>Público objetivo</label><textarea aria-label="Público objetivo" className={input} value={f.audience} onChange={set("audience")} placeholder="¿Quién lo va a leer?" /></div>
       </div>
       <div className="grid gap-4 md:grid-cols-3">
         <div>
           <label className={label}>Tipo de libro</label>
-          <select className={input} value={f.genre} onChange={set("genre")}>
+          <select aria-label="Tipo de libro" className={input} value={f.genre} onChange={set("genre")}>
             <option value="">Sin decidir</option>
             <option value="NO_FICCION">No ficción / divulgación</option>
             <option value="AUTOBIOGRAFIA">Autobiografía o memorias</option>
@@ -96,12 +96,12 @@ const EditorialRequestForm: React.FC<{ onCancel: () => void; onCreated: () => vo
             <option value="OTRO">Otro</option>
           </select>
         </div>
-        <div><label className={label}>Extensión aproximada</label><input className={input} value={f.length} onChange={set("length")} placeholder="Ej.: 120 páginas, 12 capítulos" /></div>
-        <div><label className={label}>Fecha deseada</label><input type="date" className={input} value={f.deadline} onChange={set("deadline")} /></div>
+        <div><label className={label}>Extensión aproximada</label><input aria-label="Extensión aproximada" className={input} value={f.length} onChange={set("length")} placeholder="Ej.: 120 páginas, 12 capítulos" /></div>
+        <div><label className={label}>Fecha deseada</label><input aria-label="Fecha deseada" type="date" className={input} value={f.deadline} onChange={set("deadline")} /></div>
       </div>
       <div className="grid gap-4 md:grid-cols-2">
-        <div><label className={label}>Tono o estilo</label><input className={input} value={f.tone} onChange={set("tone")} placeholder="Cercano, académico, inspirador…" /></div>
-        <div><label className={label}>Referencias o materiales</label><input className={input} value={f.references} onChange={set("references")} placeholder="Libros que te gustan, documentos que tienes…" /></div>
+        <div><label className={label}>Tono o estilo</label><input aria-label="Tono o estilo" className={input} value={f.tone} onChange={set("tone")} placeholder="Cercano, académico, inspirador…" /></div>
+        <div><label className={label}>Referencias o materiales</label><input aria-label="Referencias o materiales" className={input} value={f.references} onChange={set("references")} placeholder="Libros que te gustan, documentos que tienes…" /></div>
       </div>
 
       {error && <div className="rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-red-200">{error}</div>}

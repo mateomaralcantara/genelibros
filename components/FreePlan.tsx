@@ -3,6 +3,7 @@
 import React from "react";
 import type { FreePlanUsage } from "../src/hooks/useFreePlanUsage";
 import { formatUsd, type CatalogItem } from "../src/lib/commercial/pricing";
+import { useDialog } from "../src/hooks/useDialog";
 import { cardLines } from "./commercial/PricingSections";
 
 export const FREE_PLAN_UPGRADE_TEXT =
@@ -46,13 +47,15 @@ export const UpgradeModal: React.FC<{
   onBuy: (item: CatalogItem) => void;
   onSeeAll: () => void;
   onClose: () => void;
-}> = ({ reason, outOfCredits, plans, onBuy, onSeeAll, onClose }) => (
-  <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4" role="dialog" aria-modal="true">
+}> = ({ reason, outOfCredits, plans, onBuy, onSeeAll, onClose }) => {
+  const ref = useDialog<HTMLDivElement>(onClose);
+  return (
+  <div ref={ref} aria-labelledby="upgrade-title" className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4" role="dialog" aria-modal="true">
     <div className="max-h-[92vh] w-full max-w-3xl overflow-y-auto rounded-2xl border border-amber-400/40 bg-slate-950 p-6 text-slate-100 shadow-2xl">
       <div className="flex items-start justify-between gap-4">
         <div>
           <div className="text-[10px] font-black uppercase tracking-[0.25em] text-amber-200">{outOfCredits ? "Créditos" : "Plan gratis"}</div>
-          <h2 className="mt-2 text-2xl font-black text-white">{outOfCredits ? "Añade créditos para continuar" : "Genera tu libro completo"}</h2>
+          <h2 id="upgrade-title" className="mt-2 text-2xl font-black text-white">{outOfCredits ? "Añade créditos para continuar" : "Genera tu libro completo"}</h2>
           <p className="mt-2 text-sm text-slate-300">{reason}</p>
         </div>
         <button type="button" onClick={onClose} className="text-2xl leading-none text-slate-400 hover:text-white" aria-label="Cerrar">×</button>
@@ -104,7 +107,8 @@ export const UpgradeModal: React.FC<{
       </div>
     </div>
   </div>
-);
+  );
+};
 
 const FREE_TEASER_DISMISSED = "genelibros.freeTeaserDismissed";
 
@@ -128,7 +132,7 @@ export const FreePlanTeaser: React.FC<{ plan: CatalogItem | null; onStart: () =>
   };
   return (
     <aside
-      className="fixed right-4 top-20 z-40 w-64 rounded-2xl border border-emerald-400/50 bg-slate-900/95 p-4 text-slate-100 shadow-2xl backdrop-blur"
+      className="fixed right-4 top-20 z-40 hidden w-64 md:block rounded-2xl border border-emerald-400/50 bg-slate-900/95 p-4 text-slate-100 shadow-2xl backdrop-blur"
       aria-label="Plan gratis"
     >
       <button type="button" onClick={close} className="absolute right-3 top-2 text-lg leading-none text-slate-400 hover:text-white" aria-label="Cerrar">

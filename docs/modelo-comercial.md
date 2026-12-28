@@ -137,7 +137,7 @@ CONTRATADO. El importe siempre sale del catálogo o de la propuesta, nunca del n
 2. En Vercel → *Settings → Environment Variables* añade: `PAYPAL_CLIENT_ID`, `PAYPAL_CLIENT_SECRET`,
    `PAYPAL_ENV` (`sandbox` o `live`) y `PAYPAL_WEBHOOK_ID`.
 3. En la app de PayPal crea un webhook a `https://TU-DOMINIO/api/payments?action=paypal-webhook` con el
-   evento *Payment capture completed* y copia su id en `PAYPAL_WEBHOOK_ID`.
+   eventos *Payment capture completed*, *Payment capture refunded* y *Payment capture reversed*, y copia su id en `PAYPAL_WEBHOOK_ID`.
 4. Redeploy y en **Panel del equipo → Pagos** marca «PayPal y tarjeta».
 
 ### Activar transferencia
@@ -146,8 +146,17 @@ dónde enviar el comprobante) y guarda.
 
 ### Limitaciones actuales
 - Las suscripciones se cobran mes a mes como pago único (sin renovación automática todavía; fase 4).
-- Los reembolsos no se procesan solos: devuelve el dinero en PayPal y resta los créditos con `admin_adjust_credits`.
 - PayPal no admite DOP: los encargos editoriales en DOP se pagan por transferencia.
+
+## Reembolsos
+
+Migración: `supabase/migrations/20261123_refunds.sql`.
+
+- **PayPal:** *Panel del equipo → Pagos → Reembolsar* (total o parcial). El dinero sale de tu cuenta de PayPal.
+  Si reembolsas desde la web de PayPal, o hay un contracargo, el webhook lo registra igual.
+- **Transferencia:** devuelve el dinero desde tu banco y registra la referencia con el mismo botón.
+- Se retiran los créditos de esa compra que el cliente no haya gastado, en proporción a lo devuelto. Los ya
+  gastados no se cobran y las demás compras no se tocan. El cliente conserva sus libros.
 
 ## Consumo de créditos
 

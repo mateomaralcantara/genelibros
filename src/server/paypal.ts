@@ -41,6 +41,10 @@ const ISSUE_MESSAGES: Record<string, string> = {
   PAYEE_NOT_ENABLED_FOR_CARD_PROCESSING: "La cuenta PayPal que recibe los pagos no tiene habilitado el cobro con tarjeta.",
   COMPLIANCE_VIOLATION: "PayPal bloqueó la operación por sus reglas de cumplimiento.",
   CURRENCY_NOT_SUPPORTED: "La cuenta PayPal que recibe los pagos no admite esta moneda.",
+  CAPTURE_FULLY_REFUNDED: "Ese pago ya está reembolsado por completo en PayPal.",
+  REFUND_AMOUNT_EXCEEDED: "El importe supera lo que queda por reembolsar en PayPal.",
+  REFUND_TIME_LIMIT_EXCEEDED: "PayPal ya no permite reembolsar este pago (pasó el plazo). Devuélvelo por otra vía.",
+  REFUND_FAILED_INSUFFICIENT_FUNDS: "Tu cuenta de PayPal no tiene saldo suficiente para el reembolso.",
   PERMISSION_DENIED: "Las credenciales de PayPal no tienen permiso para esta operación.",
 };
 
@@ -163,6 +167,35 @@ export async function capturePaypalOrder(cfg: PaypalConfig, paypalOrderId: strin
     }
     throw error;
   }
+}
+
+/** Reembolsa una captura (total o parcial). `requestId` evita devolver dos veces el mismo intento. */
+export async function refundPaypalCapture(
+  cfg: PaypalConfig,
+  input: { captureId: string; amount: number; currency: string; requestId: string },
+  f: FetchLike = fetch
+): Promise<{ id: string; completed: boolean }> {
+  const body = await call(
+    cfg,
+    `/v2/payments/captures/${encodeURIComponent(input.captureId)}/refund`,
+    {
+      method: "POST",
+      headers: { "PayPal-Request-Id": input.requestId, Prefer: "return=representation" },
+      body: JSON.stringify({ amount: { value: money(input.amount), currency_code: input.currency } }),
+    },
+    f
+  );
+  if (!body?.id || !["COMPLETED", "PENDING"].includes(body.status)) throw new PaypalError("PayPal no completó el reembolso.", 502, body);
+  return { id: body.id as string, completed: body.status === "COMPLETED" };
+}
+
+/** Datos de un aviso PAYMENT.CAPTURE.REFUNDED / REVERSED (el enlace "up" apunta a la captura). */
+export function readRefundEvent(resource: any): { refundId: string; captureId: string | null; amount: number; currency: string } | null {
+  const amount = Number(resource?.amount?.value);
+  if (!resource?.id || !(amount > 0) || !resource.amount.currency_code) return null;
+  const up = (Array.isArray(resource.links) ? resource.links : []).find((l: any) => l?.rel === "up")?.href;
+  const captureId = String(up || "").match(/\/captures\/([^/?]+)/)?.[1] ?? null;
+  return { refundId: String(resource.id), captureId, amount, currency: String(resource.amount.currency_code) };
 }
 
 /** Verifica la firma de un webhook con la API de PayPal. */

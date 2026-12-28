@@ -257,7 +257,7 @@ const SupremeAdvancedControl: React.FC<Props> = ({
 
       <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-5 gap-2">
         {stages.map(([label, done]) => (
-          <div key={label} className={"rounded-xl border px-3 py-2 text-[9px] font-black text-center " + (done ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-300" : "border-slate-800 bg-slate-900 text-slate-500")}>
+          <div key={label} className={"rounded-xl border px-3 py-2 text-[9px] font-black text-center " + (done ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-300" : "border-slate-800 bg-slate-900 text-slate-400")}>
             {done ? "✓ " : "🔒 "}{label}
           </div>
         ))}
@@ -272,7 +272,7 @@ const SupremeAdvancedControl: React.FC<Props> = ({
                 TOPIC
               </label>
 
-              <textarea
+              <textarea aria-label="TOPIC"
                 value={researchTopic}
                 onChange={(e) => setResearchTopic(e.target.value)}
                 placeholder="Tema exacto que Research 11D debe investigar..."
@@ -285,7 +285,7 @@ const SupremeAdvancedControl: React.FC<Props> = ({
                 OBJECTIVE
               </label>
 
-              <textarea
+              <textarea aria-label="OBJECTIVE"
                 value={researchObjective}
                 onChange={(e) => setResearchObjective(e.target.value)}
                 placeholder="Objetivo exacto, fuentes prioritarias, métricas, restricciones y criterios de aprobación..."
@@ -300,7 +300,7 @@ const SupremeAdvancedControl: React.FC<Props> = ({
                   DEPTH
                 </label>
 
-                <select
+                <select aria-label="DEPTH"
                   value={researchDepth}
                   onChange={(e) => setResearchDepth(e.target.value)}
                   className="rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-xs"
@@ -316,7 +316,7 @@ const SupremeAdvancedControl: React.FC<Props> = ({
                   MAX SOURCES
                 </label>
 
-                <input
+                <input aria-label="MAX SOURCES"
                   type="number"
                   min={3}
                   max={30}
@@ -416,7 +416,7 @@ const SupremeAdvancedControl: React.FC<Props> = ({
 
         <Section title="05 · DEEP WORK 11C" ready={researchReady}>
           <div className="flex flex-wrap gap-2">
-            <select value={deepDepth} onChange={(e) => setDeepDepth(e.target.value)} className="rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-xs">
+            <select aria-label="Profundidad de la mejora" value={deepDepth} onChange={(e) => setDeepDepth(e.target.value)} className="rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-xs">
               {DEEP_DEPTHS.map((x) => <option key={x} value={x}>{x}</option>)}
             </select>
             <button type="button" disabled={Boolean(busy) || !researchReady} onClick={() => act("deep", async () => {
@@ -429,7 +429,7 @@ const SupremeAdvancedControl: React.FC<Props> = ({
             <button type="button" disabled={Boolean(busy)} onClick={() => { setPanel("deep"); refreshDeep().catch((e) => setError(String(e))); }} className="rounded-lg bg-slate-800 hover:bg-slate-700 px-3 py-2 text-xs font-black">VER JOBS</button>
           </div>
           <div className="mt-2 flex flex-wrap gap-2 items-center">
-            <select value={selectedDeepId} onChange={(e) => setSelectedDeepId(e.target.value)} className="min-w-56 rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-xs">
+            <select aria-label="Trabajo de mejora" value={selectedDeepId} onChange={(e) => setSelectedDeepId(e.target.value)} className="min-w-56 rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-xs">
               <option value="">Último job</option>
               {deepJobs.map((x) => <option key={idOf(x)} value={idOf(x)}>{idOf(x).slice(0, 10)} · {statusOf(x)}{Boolean((x as Record<string, unknown>)?.is_applied) ? " · APPLIED ✓" : ""}</option>)}
             </select>
@@ -471,7 +471,7 @@ const SupremeAdvancedControl: React.FC<Props> = ({
 
         <Section title="09 · REFINERY EXECUTION 11B.3" ready={refineryReady}>
           <div className="flex flex-wrap gap-2">
-            <select value={refineryMode} onChange={(e) => setRefineryMode(e.target.value)} className="rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-xs">
+            <select aria-label="Modo de corrección" value={refineryMode} onChange={(e) => setRefineryMode(e.target.value)} className="rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-xs">
               {REFINERY_MODES.map((x) => <option key={x} value={x}>{x}</option>)}
             </select>
             <button type="button" disabled={Boolean(busy) || !evaluationId} onClick={() => act("refine", async () => {
@@ -482,7 +482,7 @@ const SupremeAdvancedControl: React.FC<Props> = ({
             <button type="button" disabled={Boolean(busy)} onClick={() => { setPanel("refinery"); refreshRefinery().catch((e) => setError(String(e))); }} className="rounded-lg bg-slate-800 hover:bg-slate-700 px-3 py-2 text-xs font-black">VER DELTA / JOBS</button>
           </div>
           <div className="mt-2 flex flex-wrap gap-2 items-center">
-            <select value={selectedRefineId} onChange={(e) => setSelectedRefineId(e.target.value)} className="min-w-56 rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-xs">
+            <select aria-label="Trabajo de corrección" value={selectedRefineId} onChange={(e) => setSelectedRefineId(e.target.value)} className="min-w-56 rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-xs">
               <option value="">Último job</option>
               {refineryJobs.map((x) => <option key={idOf(x)} value={idOf(x)}>{idOf(x).slice(0, 10)} · {statusOf(x)}</option>)}
             </select>
@@ -519,7 +519,7 @@ const SupremeAdvancedControl: React.FC<Props> = ({
         panel === "refinery" ? (selectedRefine || refineryBody) : telemetry
       } />
 
-      <div className="text-[10px] text-slate-500 leading-relaxed">
+      <div className="text-[10px] text-slate-400 leading-relaxed">
         Los botones de FACT CHECK y QUALITY COUNCIL continúan gobernados por el Council OS4 existente del panel superior. 12A no inventa endpoints nuevos: integra únicamente contratos públicos detectados en el repositorio y usa locks derivados del estado real.
       </div>
     </div>
@@ -530,14 +530,14 @@ const Section: React.FC<{ title: string; ready: boolean; children: React.ReactNo
   <div className="rounded-xl border border-slate-800 bg-slate-900/80 p-3">
     <div className="flex items-center justify-between gap-2 mb-3">
       <div className="text-[10px] uppercase tracking-widest text-slate-300 font-black">{title}</div>
-      <div className={"text-[9px] font-black " + (ready ? "text-emerald-300" : "text-slate-500")}>{ready ? "READY ✓" : "LOCKED / PENDING"}</div>
+      <div className={"text-[9px] font-black " + (ready ? "text-emerald-300" : "text-slate-400")}>{ready ? "READY ✓" : "LOCKED / PENDING"}</div>
     </div>
     {children}
   </div>
 );
 
 const Gate: React.FC<{ label: string; ok: boolean; detail: string }> = ({ label, ok, detail }) => (
-  <div className={"mt-3 rounded-lg border px-3 py-2 text-[10px] " + (ok ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-200" : "border-slate-800 bg-slate-950 text-slate-500")}>
+  <div className={"mt-3 rounded-lg border px-3 py-2 text-[10px] " + (ok ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-200" : "border-slate-800 bg-slate-950 text-slate-400")}>
     <span className="font-black">{label}: </span>{ok ? "PASS" : "WAIT"} · {detail}
   </div>
 );

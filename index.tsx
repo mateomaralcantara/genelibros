@@ -1,36 +1,16 @@
 import React from 'react';
 import ReactDOM from 'react-dom/client';
 import App from './App.tsx'; // <- extensión explícita para evitar "App fantasma"
+import { ErrorBoundary } from './components/ErrorBoundary';
 import './index.css';
 
 const rootElement = document.getElementById('root');
 if (!rootElement) throw new Error('Could not find root element to mount to');
 
-const root = ReactDOM.createRoot(rootElement);
-
-root.render(
+ReactDOM.createRoot(rootElement).render(
   <React.StrictMode>
-    {/* Overlay para confirmar ENTRY sin reemplazar App */}
-    <div
-      style={{
-        position: 'fixed',
-        bottom: 8,
-        left: 8,
-        zIndex: 999999,
-        pointerEvents: 'none',
-        opacity: 0.75,
-        fontFamily: 'monospace',
-        fontSize: 12,
-        padding: '6px 8px',
-        borderRadius: 8,
-        background: 'rgba(0,0,0,.6)',
-        color: '#fff',
-        border: '1px solid rgba(255,255,255,.15)',
-      }}
-    >
-      BestSeller ✅ (Tu libro con dos clic)
-    </div>
-
-    <App />
+    <ErrorBoundary>
+      <App />
+    </ErrorBoundary>
   </React.StrictMode>
 );

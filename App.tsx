@@ -17,7 +17,7 @@ const AdminEditorialPanel = lazy(() => import("./components/commercial/AdminEdit
 const AutonomousPublishingOS = lazy(() => import("./components/AutonomousPublishingOS"));
 
 const ViewLoading: React.FC = () => (
-  <div className="flex min-h-full items-center justify-center bg-slate-950 p-10 text-xs font-black uppercase tracking-widest text-slate-500">
+  <div className="flex min-h-full items-center justify-center bg-slate-950 p-10 text-xs font-black uppercase tracking-widest text-slate-400">
     Cargando…
   </div>
 );
@@ -43,7 +43,7 @@ import {
 
 import { callComposer, autoExtendChapterDev } from "./src/lib/gemini";
 import type { ComposerTask } from "./src/lib/types.local";
-import { AuthScreen } from "./components/AuthGate";
+import { AuthScreen, NewPasswordScreen } from "./components/AuthGate";
 import { AccessProcessingScreen } from "./components/AccessProcessingScreen";
 import { DeviceSessionScreen } from "./components/DeviceSessionScreen";
 import { DEV_SYSTEM_PROMPT } from "./src/lib/devSystemPrompt";
@@ -140,6 +140,10 @@ const App: React.FC = () => {
     refreshApprovalStatus,
     handleSignIn,
     handleSignUp,
+    handleForgot,
+    recovering,
+    handleNewPassword,
+    linkFailed,
   } = useAccessGate({
     setError,
     onSignedOut: () => {
@@ -189,7 +193,10 @@ const App: React.FC = () => {
       .catch(() => setUpgradePlans([]));
   }, [upgradeReason, upgradePlans]);
   // Visitante: ventana de registro y texto pendiente.
-  const [signupOpen, setSignupOpen] = useState(false);
+  const [signupOpen, setSignupOpen] = useState(linkFailed);
+  // Menú lateral en pantallas pequeñas.
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [linkError, setLinkError] = useState(linkFailed ? "El enlace del correo caducó o ya se usó. Pide uno nuevo o inicia sesión." : null);
   // Plan gratis para la tarjeta de la esquina (visitantes).
   const [guestFreePlan, setGuestFreePlan] = useState<CatalogItem | null>(null);
   useEffect(() => {
@@ -827,6 +834,8 @@ const targetWords =
 
   /* ------------------------------ render gates ------------------------------ */
 
+  if (session && recovering) return <NewPasswordScreen busy={authBusy} error={error} onSave={handleNewPassword} />;
+
   if (!session) {
     const openSignup = (text: string) => {
       savePendingIdea(text);
@@ -870,17 +879,20 @@ const targetWords =
         {signupOpen && (
       <AuthScreen
         variant="modal"
-        heading={authMode === "signup" ? "Inscríbete gratis" : "Inicia sesión"}
+        heading={authMode === "signup" ? "Inscríbete gratis" : authMode === "forgot" ? "Recupera tu cuenta" : "Inicia sesión"}
         subheading={
           authMode === "signup"
             ? "Crea tu cuenta del plan gratis: título y capítulos de tu libro, hasta 5.000 palabras. Sin tarjeta."
-            : "Entra para seguir con tus libros."
+            : authMode === "forgot"
+              ? "Te ayudamos a volver a entrar."
+              : "Entra para seguir con tus libros."
         }
         onClose={() => setSignupOpen(false)}
         buildTag={BUILD_TAG}
         mode={authMode}
         onMode={(m) => {
           setAuthMode(m);
+          setLinkError(null);
           setAuthNotice(null);
           setError(null);
         }}
@@ -893,8 +905,8 @@ const targetWords =
         phone={phone}
         setPhone={setPhone}
         busy={authBusy}
-        onSubmit={authMode === "signin" ? handleSignIn : handleSignUp}
-        error={error}
+        onSubmit={authMode === "signin" ? handleSignIn : authMode === "forgot" ? handleForgot : handleSignUp}
+        error={error ?? (authNotice ? null : linkError)}
         notice={authNotice}
       />
         )}
@@ -954,13 +966,18 @@ const targetWords =
   return (
     <div className="h-screen w-full bg-slate-950 text-slate-100">
       <div className="flex h-full min-h-0 font-sans">
-        <aside className="w-1/4 min-w-[280px] h-full bg-slate-900 border-r border-slate-800 flex flex-col">
+        {menuOpen && <div className="fixed inset-0 z-30 bg-black/60 md:hidden" onClick={() => setMenuOpen(false)} aria-hidden="true" />}
+        <aside
+          id="menu-lateral"
+          aria-label="Biblioteca y ajustes"
+          className={`${menuOpen ? "fixed inset-y-0 left-0 z-40 flex w-[85vw] max-w-sm" : "hidden"} h-full flex-col border-r border-slate-800 bg-slate-900 md:static md:z-auto md:flex md:w-1/4 md:min-w-[280px]`}
+        >
           <div className="p-4 border-b border-slate-800">
             <div className="flex items-center gap-3">
               <PenSquareIcon className="w-8 h-8 text-indigo-400" />
               <div className="min-w-0">
                 <h1 className="text-xl font-bold tracking-tight text-white truncate">BestSeller</h1>
-                <div className="text-[10px] text-slate-500 font-mono truncate">{BUILD_TAG}</div>
+                <div className="text-[10px] text-slate-400 font-mono truncate">{BUILD_TAG}</div>
               </div>
             </div>
           </div>
@@ -994,6 +1011,7 @@ const targetWords =
 
               <div className="mt-2 flex gap-2">
                 <input
+                  aria-label="Palabras por capítulo"
                   type="number"
                   value={defaultChapterWords}
                   onChange={(e) => setDefaultChapterWords(Number(e.target.value || 3000))}
@@ -1006,7 +1024,7 @@ const targetWords =
                   type="button"
                   disabled={savingSettings}
                   onClick={saveSettings}
-                  className="px-3 py-2 rounded-lg text-xs font-black bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50"
+                  className="px-3 py-2 rounded-lg text-xs font-black bg-emerald-700 hover:bg-emerald-600 disabled:opacity-50"
                 >
                   Guardar
                 </button>
@@ -1016,9 +1034,13 @@ const targetWords =
             <TableOfContents
               projects={projects}
               activeProjectId={activeProjectId}
-              onSelectProject={handleSelectProject}
+              onSelectProject={(id) => {
+                setMenuOpen(false);
+                void handleSelectProject(id);
+              }}
               onSave={handleSaveSnapshot}
               onCreateNew={() => {
+                setMenuOpen(false);
                 clearActiveProject();
                 setMessages([initialWelcomeMessage]);
                 setError(null);
@@ -1046,6 +1068,18 @@ const targetWords =
         </aside>
 
         <main className="flex-1 min-w-0 min-h-0 flex flex-col bg-slate-950">
+          <div className="flex shrink-0 items-center gap-3 border-b border-slate-800 bg-slate-900 px-3 py-2 md:hidden">
+            <button
+              type="button"
+              onClick={() => setMenuOpen(true)}
+              aria-expanded={menuOpen}
+              aria-controls="menu-lateral"
+              className="rounded-lg bg-slate-800 px-3 py-2 text-sm font-black text-white"
+            >
+              ☰ Menú
+            </button>
+            <span className="truncate text-sm font-bold text-slate-200">{activeProject?.title ?? "BestSeller"}</span>
+          </div>
           {isFreePlan && <FreePlanBanner usage={freeUsage} onUpgrade={() => setCommercialView("services")} />}
           {!isFreePlan && credits.status && <CreditsBanner balance={credits.status.balance} onBuy={() => setCommercialView("services")} />}
           {activeProject && (
@@ -1099,7 +1133,7 @@ const targetWords =
                       <button
                         type="button"
                         onClick={() => setViewMode("book")}
-                        className="ml-auto rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-black hover:bg-emerald-500"
+                        className="ml-auto rounded-lg bg-emerald-700 px-3 py-1.5 text-xs font-black hover:bg-emerald-600"
                       >
                         Ver libro completo
                       </button>
@@ -1138,7 +1172,7 @@ const targetWords =
             )}
 
             {error && (
-              <div className="pointer-events-none absolute bottom-4 left-1/2 -translate-x-1/2 bg-red-500/15 border border-red-500/30 text-red-200 px-4 py-2 rounded text-sm">
+              <div role="alert" className="pointer-events-none absolute bottom-4 left-1/2 -translate-x-1/2 bg-red-500/15 border border-red-500/30 text-red-200 px-4 py-2 rounded text-sm">
                 {error}
               </div>
             )}

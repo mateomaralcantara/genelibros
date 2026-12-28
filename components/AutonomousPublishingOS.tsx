@@ -169,7 +169,7 @@ const AutonomousPublishingOS: React.FC<Props> = ({
                       ? "border-indigo-400 bg-indigo-500/20 text-indigo-200"
                       : done
                         ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-300"
-                        : "border-slate-800 bg-slate-950 text-slate-500",
+                        : "border-slate-800 bg-slate-950 text-slate-400",
                   ].join(" ")}
                 >
                   {stage}
@@ -199,10 +199,11 @@ const AutonomousPublishingOS: React.FC<Props> = ({
               ))}
 
               <div className="ml-auto flex items-center gap-2">
-                <span className="text-[10px] text-slate-500 uppercase font-black">
+                <span className="text-[10px] text-slate-400 uppercase font-black">
                   palabras/cap.
                 </span>
                 <input
+                  aria-label="Palabras por capítulo"
                   type="number"
                   min={800}
                   max={20000}
@@ -219,7 +220,7 @@ const AutonomousPublishingOS: React.FC<Props> = ({
                 <label className="text-[10px] font-black uppercase tracking-widest text-slate-400">
                   Muestras del autor para Author DNA
                 </label>
-                <textarea
+                <textarea aria-label="Muestras del autor para Author DNA"
                   value={authorSamples}
                   onChange={(e) => setAuthorSamples(e.target.value)}
                   placeholder="Pega aquí textos propios. OS4 extraerá ritmo, vocabulario, estructura y voz."
@@ -231,7 +232,7 @@ const AutonomousPublishingOS: React.FC<Props> = ({
                 <label className="text-[10px] font-black uppercase tracking-widest text-slate-400">
                   URLs de investigación opcionales
                 </label>
-                <textarea
+                <textarea aria-label="URLs de investigación opcionales"
                   value={researchUrlsText}
                   onChange={(e) => setResearchUrlsText(e.target.value)}
                   placeholder={"Una URL por línea.\nSi /api/research tiene proveedor de búsqueda, OS4 también usa queries automáticas."}
@@ -336,10 +337,11 @@ const AutonomousPublishingOS: React.FC<Props> = ({
             </div>
 
             <div className="flex flex-wrap gap-2 items-center rounded-xl border border-slate-800 bg-slate-950/60 p-3">
-              <span className="text-[10px] font-black uppercase text-slate-500">
+              <span className="text-[10px] font-black uppercase text-slate-400">
                 Capítulo
               </span>
               <select
+                aria-label="Capítulo"
                 value={chapterNumber}
                 onChange={(e) => setChapterNumber(Number(e.target.value))}
                 className="rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-xs"
@@ -551,7 +553,7 @@ const AutonomousPublishingOS: React.FC<Props> = ({
             </div>
             <div className="overflow-x-auto">
               <table className="w-full text-xs">
-                <thead className="text-slate-500">
+                <thead className="text-slate-400">
                   <tr>
                     <th className="text-left p-2">Cap.</th>
                     <th className="text-left p-2">Score</th>
@@ -580,7 +582,7 @@ const AutonomousPublishingOS: React.FC<Props> = ({
 
 const Metric: React.FC<{ label: string; value: string }> = ({ label, value }) => (
   <div className="rounded-xl border border-slate-800 bg-slate-950/70 p-3">
-    <div className="text-[9px] uppercase tracking-widest text-slate-500 font-black">
+    <div className="text-[9px] uppercase tracking-widest text-slate-400 font-black">
       {label}
     </div>
     <div className="mt-1 text-sm font-black text-white truncate">{value}</div>

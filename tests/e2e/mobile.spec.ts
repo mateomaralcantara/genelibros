@@ -1,0 +1,25 @@
+import { expect, expectAccessible, test } from "./backend";
+
+const noOverflow = async (page: import("@playwright/test").Page) =>
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+
+test("en el móvil el libro ocupa la pantalla y el menú se abre aparte", async ({ page, backend }) => {
+  backend.withPaidAccount().withBook();
+  await backend.signIn(page);
+  await expect(page.getByRole("button", { name: "Generar capítulo 2" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Crear Nuevo Libro" })).toBeHidden();
+  await noOverflow(page);
+  await page.getByRole("button", { name: "Menú" }).click();
+  await page.getByRole("button", { name: "Crear Nuevo Libro" }).click();
+  await expect(page.getByPlaceholder(/Escribe tu comando/)).toBeInViewport();
+  await expect(page.getByRole("button", { name: "Crear Nuevo Libro" })).toBeHidden();
+  await expectAccessible(page);
+});
+
+test("en el móvil se lee y se descarga el libro", async ({ page, backend }) => {
+  backend.withPaidAccount().withBook({ done: 2 });
+  await backend.signIn(page);
+  await page.getByRole("button", { name: "Documento Maestro" }).click();
+  for (const name of ["PDF", "Word", "EPUB"]) await expect(page.getByRole("button", { name, exact: true })).toBeInViewport({ ratio: 1 });
+  await noOverflow(page);
+});

@@ -8,6 +8,7 @@ import {
   getPaymentConfig,
   getPaymentMethods,
   listPaymentsForAdmin,
+  refundPayment,
   rejectPayment,
   savePaymentMethods,
   type PaymentConfig,
@@ -44,11 +45,11 @@ const PendingRow: React.FC<{ p: Row; onDone: () => void; onError: (m: string) =>
       </div>
       <div className="mt-1 text-xs text-slate-400">Referencia informada por el cliente: {p.transfer_reference || "— (aún no la envía)"}</div>
       <div className="mt-3 flex flex-wrap gap-2">
-        <input className={`${input} max-w-xs`} placeholder="Referencia bancaria verificada" value={ref} onChange={(e) => setRef(e.target.value)} />
+        <input aria-label="Referencia bancaria verificada" className={`${input} max-w-xs`} placeholder="Referencia bancaria verificada" value={ref} onChange={(e) => setRef(e.target.value)} />
         <button
           type="button"
           disabled={busy || !ref.trim()}
-          className={`${btn} bg-emerald-600 text-white hover:bg-emerald-500`}
+          className={`${btn} bg-emerald-700 text-white hover:bg-emerald-600`}
           onClick={() => {
             if (!confirm(`¿Confirmas que recibiste ${p.currency} ${p.amount.toFixed(2)} en tu cuenta? Se activará la compra.`)) return;
             act(() => confirmTransfer(p.id, ref.trim()));
@@ -64,12 +65,58 @@ const PendingRow: React.FC<{ p: Row; onDone: () => void; onError: (m: string) =>
   );
 };
 
+const RefundForm: React.FC<{ p: Row; onDone: (status: string) => void; onClose: () => void }> = ({ p, onDone, onClose }) => {
+  const left = Math.round((p.amount - p.refunded_amount) * 100) / 100;
+  const paypal = p.provider === "PAYPAL";
+  const [amount, setAmount] = useState(left.toFixed(2));
+  const [ref, setRef] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const value = Math.round(Number(amount) * 100) / 100;
+  const valid = value > 0 && value <= left && (paypal || Boolean(ref.trim()));
+  const submit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const what = `${p.currency} ${value.toFixed(2)} a ${p.email ?? p.user_id}`;
+    if (!confirm(paypal ? `PayPal devolverá ${what}. No se puede deshacer. ¿Continuar?` : `¿Confirmas que ya devolviste ${what} por transferencia?`)) return;
+    setBusy(true);
+    setError(null);
+    try {
+      onDone(await refundPayment(p, value, ref.trim()));
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+      setBusy(false);
+    }
+  };
+  return (
+    <form onSubmit={submit} className="flex flex-wrap items-end gap-2 rounded-xl border border-slate-700 bg-slate-900 p-3">
+      <label className="text-slate-300">
+        Importe a devolver ({p.currency}, máximo {left.toFixed(2)})
+        <input className={`${input} mt-1`} type="number" min="0.01" max={left} step="0.01" value={amount} onChange={(e) => setAmount(e.target.value)} />
+      </label>
+      {!paypal && (
+        <label className="text-slate-300">
+          Referencia de la devolución
+          <input className={`${input} mt-1`} value={ref} onChange={(e) => setRef(e.target.value)} />
+        </label>
+      )}
+      <button type="submit" disabled={busy || !valid} className={`${btn} bg-red-700 text-white hover:bg-red-600`}>
+        {busy ? "Procesando…" : paypal ? "Reembolsar en PayPal" : "Registrar devolución"}
+      </button>
+      <button type="button" disabled={busy} onClick={onClose} className={`${btn} bg-slate-800 text-slate-200`}>Cancelar</button>
+      <p className="w-full text-slate-400">También se retiran los créditos de esta compra que el cliente no haya gastado, en proporción a lo devuelto.</p>
+      {error && <p role="alert" className="w-full text-red-300">{error}</p>}
+    </form>
+  );
+};
+
 const PaymentsAdmin: React.FC = () => {
   const [rows, setRows] = useState<Row[] | null>(null);
   const [methods, setMethods] = useState<PaymentMethods | null>(null);
   const [config, setConfig] = useState<PaymentConfig | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+
+  const [refunding, setRefunding] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     try {
@@ -102,7 +149,7 @@ const PaymentsAdmin: React.FC = () => {
             <PendingRow key={p.id} p={p} onError={setError} onDone={() => { setNotice("Pago actualizado."); load(); }} />
           ))}
         </ul>
-        <p className="mt-2 text-xs text-slate-500">
+        <p className="mt-2 text-xs text-slate-400">
           Confirma solo cuando veas el dinero en tu cuenta bancaria. Los pagos de encargos editoriales se confirman dentro de cada encargo.
         </p>
       </section>
@@ -126,7 +173,7 @@ const PaymentsAdmin: React.FC = () => {
               Datos para la transferencia (los ve el cliente al pagar)
               <textarea className={`${input} mt-1 min-h-[120px]`} value={methods.transfer_instructions} onChange={(e) => setMethods({ ...methods, transfer_instructions: e.target.value })} />
             </label>
-            <button type="button" className={`${btn} bg-emerald-600 text-white hover:bg-emerald-500`} onClick={async () => { setError(null); try { await savePaymentMethods(methods); setNotice("Métodos de pago guardados."); load(); } catch (e) { setError(e instanceof Error ? e.message : String(e)); } }}>
+            <button type="button" className={`${btn} bg-emerald-700 text-white hover:bg-emerald-600`} onClick={async () => { setError(null); try { await savePaymentMethods(methods); setNotice("Métodos de pago guardados."); load(); } catch (e) { setError(e instanceof Error ? e.message : String(e)); } }}>
               Guardar métodos de pago
             </button>
           </div>
@@ -135,23 +182,50 @@ const PaymentsAdmin: React.FC = () => {
 
       <section>
         <h3 className="mb-2 text-sm font-black uppercase tracking-widest text-slate-400">Historial</h3>
-        <table className="w-full text-xs">
+        <div className="overflow-x-auto"><table className="w-full text-xs">
           <tbody>
             {history.map((p) => (
-              <tr key={p.id} className="border-t border-slate-800">
+              <React.Fragment key={p.id}>
+              <tr className="border-t border-slate-800">
                 <td className="py-1.5 text-slate-400">{new Date(p.created_at).toLocaleString("es-DO")}</td>
                 <td className="py-1.5 text-slate-200">{p.email ?? p.user_id.slice(0, 8)}</td>
                 <td className="py-1.5">{p.catalog_code ?? p.purpose}</td>
                 <td className="py-1.5">{p.provider === "PAYPAL" ? "PayPal" : "Transferencia"}</td>
                 <td className="py-1.5 text-right text-amber-200">{p.currency} {p.amount.toFixed(2)}</td>
-                <td className="py-1.5 pl-3 text-right font-bold">{PAYMENT_STATUS_LABELS[p.status]}</td>
+                <td className="py-1.5 pl-3 text-right font-bold">
+                  {PAYMENT_STATUS_LABELS[p.status]}
+                  {p.refunded_amount > 0 && <div className="font-normal text-slate-400">Devuelto {p.refunded_amount.toFixed(2)}</div>}
+                </td>
+                <td className="py-1.5 pl-3 text-right">
+                  {(p.status === "PAID" || p.status === "PARTIALLY_REFUNDED") && (
+                    <button type="button" className={`${btn} bg-slate-800 text-red-300`} onClick={() => setRefunding(refunding === p.id ? null : p.id)}>
+                      Reembolsar
+                    </button>
+                  )}
+                </td>
               </tr>
+              {refunding === p.id && (
+                <tr>
+                  <td colSpan={7} className="pb-3">
+                    <RefundForm
+                      p={p}
+                      onClose={() => setRefunding(null)}
+                      onDone={(status) => {
+                        setRefunding(null);
+                        setNotice(status === "PENDING" ? "PayPal está procesando el reembolso; se registrará al completarse." : "Reembolso registrado.");
+                        load();
+                      }}
+                    />
+                  </td>
+                </tr>
+              )}
+              </React.Fragment>
             ))}
             {rows && !history.length && (
-              <tr><td className="py-2 text-slate-500">Sin pagos todavía.</td></tr>
+              <tr><td className="py-2 text-slate-400">Sin pagos todavía.</td></tr>
             )}
           </tbody>
-        </table>
+        </table></div>
       </section>
     </div>
   );

@@ -106,15 +106,7 @@ const SectionCard = memo(function SectionCard({
 
   return (
     <div
-      role="button"
-      tabIndex={0}
       onClick={onSelect}
-      onKeyDown={(e) => {
-        if (e.key === "Enter" || e.key === " ") {
-          e.preventDefault();
-          onSelect();
-        }
-      }}
       className={cx(
         "w-full text-left relative overflow-hidden",
         cardBase,
@@ -125,14 +117,14 @@ const SectionCard = memo(function SectionCard({
         cardActive
       )}
       data-gen={status === "generating" ? "true" : "false"}
-      aria-pressed={selected}
     >
       <div className={cx("absolute inset-0 pointer-events-none bg-gradient-to-r", a.glow, "to-transparent")} />
       <div className="relative flex items-center justify-between gap-4 w-full">
         <div className="min-w-0">
           <div className="flex items-center gap-3">
             <span className={cx("w-2.5 h-2.5 rounded-full", a.dot)} />
-            <p className="font-black text-slate-100 truncate">{label}</p>
+            {/* El clic sube a la tarjeta (onSelect); aquí da acceso por teclado. */}
+            <button type="button" aria-pressed={selected} className="min-w-0 truncate text-left font-black text-slate-100">{label}</button>
           </div>
 
           <div className="mt-2 flex flex-wrap items-center gap-3">
@@ -151,6 +143,7 @@ const SectionCard = memo(function SectionCard({
             onAction();
           }}
           className={cx(btnBase, btnState, canRun ? "" : "opacity-40 cursor-not-allowed")}
+          aria-label={`${status === "completed" ? "Volver a generar" : "Generar"}: ${label}`}
           title={canRun ? (status === "completed" ? "Editar (regenerar con confirmación)" : "Generar") : "Generando..."}
           data-done={status === "completed" ? "true" : "false"}
         >
@@ -200,15 +193,7 @@ const ChapterRow = memo(function ChapterRow({
 
   return (
     <div
-      role="button"
-      tabIndex={0}
       onClick={onSelect}
-      onKeyDown={(e) => {
-        if (e.key === "Enter" || e.key === " ") {
-          e.preventDefault();
-          onSelect();
-        }
-      }}
       className={cx(
         "w-full text-left relative overflow-hidden",
         rowBase,
@@ -218,7 +203,6 @@ const ChapterRow = memo(function ChapterRow({
         status === "generating" ? "opacity-60" : "opacity-100",
         selected ? rowActive : rowIdle
       )}
-      aria-pressed={selected}
     >
       <div className={cx("absolute inset-0 pointer-events-none bg-gradient-to-r", a.glow, "to-transparent")} />
       <div className="relative flex items-center justify-between gap-4 w-full">
@@ -226,9 +210,9 @@ const ChapterRow = memo(function ChapterRow({
           <div className="flex items-center gap-3">
             <span className={cx("w-2.5 h-2.5 rounded-full", a.dot)} />
             {/* GENELIBROS_V14_5_FULL_TITLE_WRAP: nunca ocultar el título editorial con ellipsis. */}
-            <p className="font-black text-slate-100 leading-snug break-words whitespace-normal">
+            <button type="button" aria-pressed={selected} className="min-w-0 text-left font-black text-slate-100 leading-snug break-words whitespace-normal">
               Capítulo {chapterNumber}: <span className="text-slate-200/90">{title}</span>
-            </p>
+            </button>
           </div>
 
           <div className="mt-2 flex flex-wrap items-center gap-3">
@@ -247,6 +231,7 @@ const ChapterRow = memo(function ChapterRow({
             onAction();
           }}
           className={cx(btnBase, btnState, canRun ? "" : "opacity-40 cursor-not-allowed")}
+          aria-label={`${status === "completed" ? "Volver a generar" : "Generar"} capítulo ${chapterNumber}`}
           title={canRun ? (status === "completed" ? "Editar capítulo (regenerar con confirmación)" : "Generar capítulo") : "Generando..."}
           data-done={status === "completed" ? "true" : "false"}
         >

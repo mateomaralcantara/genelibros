@@ -52,21 +52,21 @@ const Row: React.FC<{ item: CatalogItem; onSave: (patch: Partial<CatalogItem>) =
   return (
     <div className={`grid items-start gap-2 rounded-xl border p-3 md:grid-cols-[1.3fr_90px_90px_90px_1.5fr_auto] ${d.active ? "border-slate-800 bg-slate-900" : "border-slate-800 bg-slate-950 opacity-60"}`}>
       <div>
-        <input className={input} value={d.name} onChange={(e) => setD({ ...d, name: e.target.value })} />
-        <div className="mt-1 font-mono text-[10px] text-slate-500">{item.code}</div>
+        <input aria-label="Nombre" className={input} value={d.name} onChange={(e) => setD({ ...d, name: e.target.value })} />
+        <div className="mt-1 font-mono text-[10px] text-slate-400">{item.code}</div>
       </div>
-      <div>{showPrice && <><label className="text-[10px] text-slate-500">{item.kind === "EDITORIAL_TIER" ? "Desde US$" : "US$"}</label><input className={input} type="number" min="0" step="0.01" value={d.price} onChange={(e) => setD({ ...d, price: e.target.value })} /></>}</div>
-      <div>{isFree && <><label className="text-[10px] text-slate-500">Palabras incluidas</label><input className={input} type="number" min="0" step="500" value={d.maxWords} onChange={(e) => setD({ ...d, maxWords: e.target.value })} /></>}{item.kind === "EDITORIAL_TIER" && <><label className="text-[10px] text-slate-500">Hasta US$</label><input className={input} type="number" min="0" step="0.01" value={d.max} onChange={(e) => setD({ ...d, max: e.target.value })} /></>}</div>
-      <div>{showCredits && <><label className="text-[10px] text-slate-500">Créditos</label><input className={input} type="number" min="0" step="1" value={d.credits} onChange={(e) => setD({ ...d, credits: e.target.value })} /></>}
-        {item.kind === "CREDIT_PACK" && <div className="mt-1 text-[10px] text-slate-500">{formatUsd(pricePerCredit({ price_usd: num(d.price), credits: num(d.credits) }), { decimals: true })}/crédito</div>}
+      <div>{showPrice && <><label className="text-[10px] text-slate-400">{item.kind === "EDITORIAL_TIER" ? "Desde US$" : "US$"}</label><input aria-label="Precio en US$" className={input} type="number" min="0" step="0.01" value={d.price} onChange={(e) => setD({ ...d, price: e.target.value })} /></>}</div>
+      <div>{isFree && <><label className="text-[10px] text-slate-400">Palabras incluidas</label><input aria-label="Palabras incluidas" className={input} type="number" min="0" step="500" value={d.maxWords} onChange={(e) => setD({ ...d, maxWords: e.target.value })} /></>}{item.kind === "EDITORIAL_TIER" && <><label className="text-[10px] text-slate-400">Hasta US$</label><input aria-label="Hasta US$" className={input} type="number" min="0" step="0.01" value={d.max} onChange={(e) => setD({ ...d, max: e.target.value })} /></>}</div>
+      <div>{showCredits && <><label className="text-[10px] text-slate-400">Créditos</label><input aria-label="Créditos" className={input} type="number" min="0" step="1" value={d.credits} onChange={(e) => setD({ ...d, credits: e.target.value })} /></>}
+        {item.kind === "CREDIT_PACK" && <div className="mt-1 text-[10px] text-slate-400">{formatUsd(pricePerCredit({ price_usd: num(d.price), credits: num(d.credits) }), { decimals: true })}/crédito</div>}
       </div>
-      <div>{showFeatures && <><label className="text-[10px] text-slate-500">Características (una por línea)</label><textarea className={`${input} min-h-[60px]`} value={d.features} onChange={(e) => setD({ ...d, features: e.target.value })} /></>}</div>
+      <div>{showFeatures && <><label className="text-[10px] text-slate-400">Características (una por línea)</label><textarea aria-label="Características (una por línea)" className={`${input} min-h-[60px]`} value={d.features} onChange={(e) => setD({ ...d, features: e.target.value })} /></>}</div>
       <div className="flex flex-col gap-1">
         <label className="flex items-center gap-1 text-xs text-slate-300"><input type="checkbox" checked={d.active} onChange={(e) => setD({ ...d, active: e.target.checked })} /> Activo</label>
         <button
           type="button"
           disabled={!dirty || busy}
-          className={`${btn} bg-emerald-600 text-white hover:bg-emerald-500`}
+          className={`${btn} bg-emerald-700 text-white hover:bg-emerald-600`}
           onClick={async () => {
             setBusy(true);
             try {
@@ -184,7 +184,7 @@ const PricingAdmin: React.FC = () => {
                 </div>
                 <div className="mt-1 grid gap-2 md:grid-cols-5">
                   {Object.entries(quote[group] as Record<string, number>).map(([k, v]) => (
-                    <label key={k} className="text-[11px] text-slate-500">
+                    <label key={k} className="text-[11px] text-slate-400">
                       {k}
                       <input className={input} type="number" step="0.01" value={v} onChange={(e) => setQuote({ ...quote, [group]: { ...(quote[group] as Record<string, unknown>), [k]: Number(e.target.value) } })} />
                     </label>
@@ -193,7 +193,7 @@ const PricingAdmin: React.FC = () => {
               </div>
             ))}
             <div className="md:col-span-4">
-              <button type="button" className={`${btn} bg-emerald-600 text-white hover:bg-emerald-500`} onClick={() => save(() => saveEditorialQuoteSettings(quote), "Cotizador guardado")}>
+              <button type="button" className={`${btn} bg-emerald-700 text-white hover:bg-emerald-600`} onClick={() => save(() => saveEditorialQuoteSettings(quote), "Cotizador guardado")}>
                 Guardar cotizador
               </button>
             </div>

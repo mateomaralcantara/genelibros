@@ -29,6 +29,7 @@ export type PaymentOrder = {
   paid_at: string | null;
   fulfilled_at: string | null;
   created_at: string;
+  refunded_amount: number;
 };
 
 export const PAYMENT_STATUS_LABELS: Record<PaymentOrder["status"], string> = {
@@ -40,7 +41,7 @@ export const PAYMENT_STATUS_LABELS: Record<PaymentOrder["status"], string> = {
   PARTIALLY_REFUNDED: "Reembolso parcial",
 };
 
-const normalize = (r: any): PaymentOrder => ({ ...r, amount: Number(r.amount), credits: r.credits == null ? null : Number(r.credits) });
+const normalize = (r: any): PaymentOrder => ({ ...r, amount: Number(r.amount), refunded_amount: Number(r.refunded_amount ?? 0), credits: r.credits == null ? null : Number(r.credits) });
 
 async function api(action: string, payload?: unknown): Promise<any> {
   const res = await fetch(`/api/payments?action=${action}`, {
@@ -155,6 +156,14 @@ export async function confirmTransfer(paymentId: string, bankReference: string, 
 export async function rejectPayment(paymentId: string): Promise<void> {
   const { error } = await supabase.rpc("admin_reject_payment_order", { p_payment_id: paymentId });
   if (error) fail("No se pudo rechazar", error);
+}
+
+/** PayPal devuelve el dinero al momento; en transferencias solo se registra la devolución ya hecha. */
+export async function refundPayment(p: PaymentOrder, amount: number, reference: string): Promise<string> {
+  if (p.provider === "PAYPAL") return (await api("paypal-refund", { paymentOrderId: p.id, amount })).status;
+  const { data, error } = await supabase.rpc("admin_record_transfer_refund", { p_payment_id: p.id, p_amount: amount, p_reference: reference });
+  if (error) fail("No se pudo registrar el reembolso", error);
+  return data as string;
 }
 
 export async function savePaymentMethods(value: PaymentMethods): Promise<void> {

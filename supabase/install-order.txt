@@ -34,3 +34,4 @@ supabase/migrations/20261115_reconcile_shared_tables.sql
 supabase/migrations/20261120_checkout_paypal_transfer.sql
 supabase/migrations/20261121_free_plan.sql
 supabase/migrations/20261122_credit_consumption.sql
+supabase/migrations/20261123_refunds.sql

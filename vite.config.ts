@@ -25,6 +25,15 @@ export default defineConfig(({ mode }) => {
       strictPort: true,
       host: true,
     },
+    build: {
+      rollupOptions: {
+        output: {
+          // Librerías que casi no cambian: el navegador las conserva entre despliegues.
+          manualChunks: (id) =>
+            /node_modules\/(react|react-dom|scheduler)\//.test(id) && !/react-dom[^/]*\/(cjs\/react-dom-server|server)/.test(id) ? "react" : /node_modules\/@supabase\//.test(id) ? "supabase" : undefined,
+        },
+      },
+    },
     esbuild: mode === "production" ? { drop: ["console", "debugger"] } : undefined,
   };
 });

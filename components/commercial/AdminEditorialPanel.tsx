@@ -93,13 +93,13 @@ const OrderAdmin: React.FC<{ orderId: string; isAdmin: boolean; staff: StaffMemb
       <div className={`${box} grid gap-3 md:grid-cols-2`}>
         <div>
           <label className="text-xs font-black uppercase text-slate-400">Estado</label>
-          <select className={input} value={o.status} disabled={busy} onChange={(e) => run(() => updateEditorialOrder(o.id, { status: e.target.value }))}>
+          <select aria-label="Estado" className={input} value={o.status} disabled={busy} onChange={(e) => run(() => updateEditorialOrder(o.id, { status: e.target.value }))}>
             {EDITORIAL_STATUS_CODES.map((c) => <option key={c} value={c}>{stageLabel(c)}</option>)}
           </select>
         </div>
         <div>
           <label className="text-xs font-black uppercase text-slate-400">Responsable</label>
-          <select className={input} value={o.assigned_to ?? ""} disabled={busy} onChange={(e) => run(() => updateEditorialOrder(o.id, { assigned_to: e.target.value || null }))}>
+          <select aria-label="Responsable" className={input} value={o.assigned_to ?? ""} disabled={busy} onChange={(e) => run(() => updateEditorialOrder(o.id, { assigned_to: e.target.value || null }))}>
             <option value="">Sin asignar</option>
             {staff.map((s) => <option key={`${s.user_id}-${s.role}`} value={s.user_id}>{staffName.get(s.user_id)} ({s.role})</option>)}
           </select>
@@ -116,10 +116,10 @@ const OrderAdmin: React.FC<{ orderId: string; isAdmin: boolean; staff: StaffMemb
           />
         </div>
         <div className="mt-2 grid gap-2 md:grid-cols-[1fr_120px]">
-          <input className={input} type="number" min="0" step="0.01" placeholder="Importe" value={proposal.amount} onChange={(e) => setProposal({ ...proposal, amount: e.target.value })} />
-          <input className={input} placeholder="Moneda (DOP, USD…)" value={proposal.currency} onChange={(e) => setProposal({ ...proposal, currency: e.target.value.toUpperCase() })} />
+          <input aria-label="Importe" className={input} type="number" min="0" step="0.01" placeholder="Importe" value={proposal.amount} onChange={(e) => setProposal({ ...proposal, amount: e.target.value })} />
+          <input aria-label="Moneda (DOP, USD…)" className={input} placeholder="Moneda (DOP, USD…)" value={proposal.currency} onChange={(e) => setProposal({ ...proposal, currency: e.target.value.toUpperCase() })} />
         </div>
-        <textarea className={`${input} mt-2 min-h-[90px]`} placeholder="Alcance, plazos, revisiones incluidas, forma de pago…" value={proposal.terms} onChange={(e) => setProposal({ ...proposal, terms: e.target.value })} />
+        <textarea aria-label="Alcance, plazos, revisiones incluidas, forma de pago…" className={`${input} mt-2 min-h-[90px]`} placeholder="Alcance, plazos, revisiones incluidas, forma de pago…" value={proposal.terms} onChange={(e) => setProposal({ ...proposal, terms: e.target.value })} />
         <button
           type="button"
           disabled={busy || !Number(proposal.amount) || !proposal.currency.trim()}
@@ -146,16 +146,16 @@ const OrderAdmin: React.FC<{ orderId: string; isAdmin: boolean; staff: StaffMemb
         {d.payments.map((p) => (
           <div key={p.id} className="mt-2 text-sm text-slate-200">{formatAmount(p.amount, p.currency)} · {p.provider} · <b>{p.status}</b> {fmtDate(p.paid_at)}</div>
         ))}
-        {!d.payments.length && <div className="mt-2 text-sm text-slate-500">Sin pagos registrados.</div>}
+        {!d.payments.length && <div className="mt-2 text-sm text-slate-400">Sin pagos registrados.</div>}
         {isAdmin && o.client_approved_at && !d.payments.some((p) => p.status === "PAID") && (
           <div className="mt-3 grid gap-2 md:grid-cols-4">
-            <input className={input} type="number" min="0" step="0.01" placeholder="Importe recibido" value={pay.amount} onChange={(e) => setPay({ ...pay, amount: e.target.value })} />
-            <input className={input} placeholder="Moneda" value={pay.currency} onChange={(e) => setPay({ ...pay, currency: e.target.value.toUpperCase() })} />
-            <input className={input} placeholder="Referencia bancaria" value={pay.reference} onChange={(e) => setPay({ ...pay, reference: e.target.value })} />
+            <input aria-label="Importe recibido" className={input} type="number" min="0" step="0.01" placeholder="Importe recibido" value={pay.amount} onChange={(e) => setPay({ ...pay, amount: e.target.value })} />
+            <input aria-label="Moneda" className={input} placeholder="Moneda" value={pay.currency} onChange={(e) => setPay({ ...pay, currency: e.target.value.toUpperCase() })} />
+            <input aria-label="Referencia bancaria" className={input} placeholder="Referencia bancaria" value={pay.reference} onChange={(e) => setPay({ ...pay, reference: e.target.value })} />
             <button
               type="button"
               disabled={busy || !Number(pay.amount) || !pay.currency.trim() || !pay.reference.trim()}
-              className={`${btn} bg-emerald-600 text-white hover:bg-emerald-500`}
+              className={`${btn} bg-emerald-700 text-white hover:bg-emerald-600`}
               onClick={() => {
                 if (!window.confirm("¿Verificaste el ingreso en el banco? Esto confirma el pago y contrata el proyecto.")) return;
                 run(() => recordManualPayment({ orderId: o.id, amount: Number(pay.amount), currency: pay.currency.trim(), bankReference: pay.reference.trim(), note: pay.note }));
@@ -175,12 +175,12 @@ const OrderAdmin: React.FC<{ orderId: string; isAdmin: boolean; staff: StaffMemb
             return (
               <div key={s.code} className="grid items-center gap-2 text-sm md:grid-cols-[160px_1fr_140px_1fr_auto]">
                 <div className="font-bold text-slate-200">{s.label}</div>
-                <select className={input} value={row?.assignee ?? ""} onChange={(e) => run(() => saveStage(o.id, s.code, { assignee: e.target.value || null }))}>
+                <select aria-label={`Responsable de ${s.label}`} className={input} value={row?.assignee ?? ""} onChange={(e) => run(() => saveStage(o.id, s.code, { assignee: e.target.value || null }))}>
                   <option value="">—</option>
                   {staff.map((m) => <option key={`${s.code}-${m.user_id}-${m.role}`} value={m.user_id}>{staffName.get(m.user_id)}</option>)}
                 </select>
-                <input className={input} type="date" value={row?.due_date ?? ""} onChange={(e) => run(() => saveStage(o.id, s.code, { due_date: e.target.value || null }))} />
-                <input className={input} defaultValue={row?.notes ?? ""} placeholder="Nota interna" onBlur={(e) => e.target.value !== (row?.notes ?? "") && run(() => saveStage(o.id, s.code, { notes: e.target.value || null }))} />
+                <input aria-label={`Fecha límite de ${s.label}`} className={input} type="date" value={row?.due_date ?? ""} onChange={(e) => run(() => saveStage(o.id, s.code, { due_date: e.target.value || null }))} />
+                <input aria-label="Nota interna" className={input} defaultValue={row?.notes ?? ""} placeholder="Nota interna" onBlur={(e) => e.target.value !== (row?.notes ?? "") && run(() => saveStage(o.id, s.code, { notes: e.target.value || null }))} />
                 <button type="button" className={`${btn} ${row?.completed_at ? "bg-emerald-700 text-white" : "bg-slate-800 text-slate-200"}`} onClick={() => run(() => saveStage(o.id, s.code, row?.completed_at ? { completed_at: null } : { started_at: row?.started_at ?? new Date().toISOString(), completed_at: new Date().toISOString() }))}>
                   {row?.completed_at ? "✓ Hecha" : "Marcar hecha"}
                 </button>
@@ -194,19 +194,19 @@ const OrderAdmin: React.FC<{ orderId: string; isAdmin: boolean; staff: StaffMemb
         <div className="text-xs font-black uppercase text-slate-400">Archivos (privados)</div>
         {d.deliverables.map((f) => (
           <div key={f.id} className="mt-2 flex items-center justify-between gap-3 text-sm">
-            <span>{f.file_name} <span className="text-slate-500">{f.stage ? `· ${stageLabel(f.stage)}` : ""} {f.description ? `· ${f.description}` : ""}</span></span>
+            <span>{f.file_name} <span className="text-slate-400">{f.stage ? `· ${stageLabel(f.stage)}` : ""} {f.description ? `· ${f.description}` : ""}</span></span>
             <button type="button" className={`${btn} ${f.visible_to_client ? "bg-emerald-700 text-white" : "bg-slate-800 text-slate-300"}`} onClick={() => run(() => setDeliverableVisibility(f.id, !f.visible_to_client))}>
               {f.visible_to_client ? "Visible al cliente" : "Solo equipo"}
             </button>
           </div>
         ))}
         <div className="mt-3 grid gap-2 md:grid-cols-[1fr_160px_1fr_auto_auto]">
-          <input className={input} type="file" onChange={(e) => setFile({ ...file, file: e.target.files?.[0] ?? null })} />
-          <select className={input} value={file.stage} onChange={(e) => setFile({ ...file, stage: e.target.value })}>
+          <input aria-label="Archivo" className={input} type="file" onChange={(e) => setFile({ ...file, file: e.target.files?.[0] ?? null })} />
+          <select aria-label="Etapa del archivo" className={input} value={file.stage} onChange={(e) => setFile({ ...file, stage: e.target.value })}>
             <option value="">Etapa</option>
             {EDITORIAL_STAGES.map((s) => <option key={s.code} value={s.code}>{s.label}</option>)}
           </select>
-          <input className={input} placeholder="Descripción" value={file.description} onChange={(e) => setFile({ ...file, description: e.target.value })} />
+          <input aria-label="Descripción" className={input} placeholder="Descripción" value={file.description} onChange={(e) => setFile({ ...file, description: e.target.value })} />
           <label className="flex items-center gap-1 text-xs text-slate-300"><input type="checkbox" checked={file.visible} onChange={(e) => setFile({ ...file, visible: e.target.checked })} /> Visible al cliente</label>
           <button type="button" disabled={busy || !file.file} className={`${btn} bg-indigo-600 text-white hover:bg-indigo-500`} onClick={() => run(async () => {
             await uploadDeliverable({ orderId: o.id, file: file.file!, stage: file.stage || null, description: file.description, visibleToClient: file.visible });
@@ -220,12 +220,12 @@ const OrderAdmin: React.FC<{ orderId: string; isAdmin: boolean; staff: StaffMemb
         <ul className="mt-2 space-y-2 text-sm">
           {d.events.map((ev) => (
             <li key={ev.id} className="border-l-2 border-slate-700 pl-3">
-              <span className="text-xs text-slate-500">{fmtDate(ev.created_at)} · {ev.kind}{ev.visible_to_client ? "" : " · interno"}</span>
+              <span className="text-xs text-slate-400">{fmtDate(ev.created_at)} · {ev.kind}{ev.visible_to_client ? "" : " · interno"}</span>
               <div className="whitespace-pre-wrap text-slate-200">{ev.kind === "STATUS" ? `${stageLabel(ev.from_status ?? "")} → ${stageLabel(ev.to_status ?? "")}` : ev.body}</div>
             </li>
           ))}
         </ul>
-        <textarea className={`${input} mt-3`} placeholder="Nota o mensaje" value={note.body} onChange={(e) => setNote({ ...note, body: e.target.value })} />
+        <textarea aria-label="Nota o mensaje" className={`${input} mt-3`} placeholder="Nota o mensaje" value={note.body} onChange={(e) => setNote({ ...note, body: e.target.value })} />
         <div className="mt-2 flex items-center gap-3">
           <label className="flex items-center gap-1 text-xs text-slate-300"><input type="checkbox" checked={note.visible} onChange={(e) => setNote({ ...note, visible: e.target.checked })} /> Visible al cliente</label>
           <button type="button" disabled={busy || !note.body.trim()} className={`${btn} bg-slate-700 text-white hover:bg-slate-600`} onClick={() => run(async () => {
@@ -275,7 +275,7 @@ const AdminEditorialPanel: React.FC<{ isAdmin: boolean; onBack: () => void }> = 
                   <button type="button" onClick={() => setTab("payments")} className={`${btn} ${tab === "payments" ? "bg-emerald-700 text-white" : "bg-slate-800 text-slate-300"}`}>Pagos</button>
                 </div>
               )}
-              {tab === "orders" && <select className={`${input} ml-auto w-auto`} value={filter} onChange={(e) => setFilter(e.target.value)}>
+              {tab === "orders" && <select aria-label="Filtrar encargos" className={`${input} ml-auto w-auto`} value={filter} onChange={(e) => setFilter(e.target.value)}>
                 <option value="">Todos los estados</option>
                 {EDITORIAL_STATUS_CODES.map((c) => <option key={c} value={c}>{stageLabel(c)}</option>)}
               </select>}

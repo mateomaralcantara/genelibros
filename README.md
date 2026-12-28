@@ -70,7 +70,8 @@ Genera los secretos con `openssl rand -hex 32` o, en PowerShell, `[Convert]::ToH
 | `RATE_LIMIT_RESEARCH_HOURLY` / `_DAILY` | 20 / 100 | Investigación web |
 | `RATE_LIMIT_AUDIT_HOURLY` / `_DAILY` | 10 / 40 | Auditoría de manuscrito |
 | `RATE_LIMIT_JOBS_HOURLY` / `_DAILY` | 30 / 150 | Encolar trabajos largos |
-| `RATE_LIMIT_FAIL_CLOSED` | `false` | `true`: rechaza (503) si la cuota no se puede comprobar |
+| `RATE_LIMIT_FAIL_CLOSED` | `false` | `true`: rechaza (503) si la cuota no se puede comprobar, también fuera de producción (en producción ya es así) |
+| `RATE_LIMIT_FAIL_OPEN` | `false` | `true`: en producción deja pasar aunque la cuota no se pueda comprobar (solo emergencias) |
 | `ACCESS_GATE_DISABLED` | `false` | `true`: no exige `has_access` (solo emergencias) |
 | `ACCESS_GATE_FAIL_CLOSED` | `false` | `true`: rechaza (503) si `has_access` no se puede comprobar |
 

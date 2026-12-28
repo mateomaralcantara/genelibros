@@ -430,7 +430,7 @@ const LegacyManuscriptBootstrap12B3: React.FC<Props> = ({ project }) => {
           </div>
         </>
       ) : (
-        <div className="rounded-xl border border-slate-800 bg-slate-950 p-3 text-[10px] text-slate-500">
+        <div className="rounded-xl border border-slate-800 bg-slate-950 p-3 text-[10px] text-slate-400">
           Aun no existe plan. Preparar plan es 0$ y no usa LLM.
         </div>
       )}

@@ -16,9 +16,10 @@ import type { RequestPrincipal } from "./request-auth.js";
  *   RATE_LIMIT_JOBS_HOURLY=30       RATE_LIMIT_JOBS_DAILY=150   (encolar trabajos)
  * Un valor 0 desactiva esa ventana.
  *
- * Si la base de datos no responde (p. ej. falta la migración), por defecto
- * deja pasar la petición y lo registra en los logs, para no tumbar la app.
- * Con RATE_LIMIT_FAIL_CLOSED=true la rechaza (503).
+ * Si la base de datos no responde: en PRODUCCIÓN (VERCEL_ENV=production) se
+ * rechaza con 503, para no gastar en IA sin control; en desarrollo y preview
+ * deja pasar y lo registra. RATE_LIMIT_FAIL_CLOSED=true fuerza el rechazo y
+ * RATE_LIMIT_FAIL_OPEN=true deja pasar en producción (emergencias).
  */
 
 export type QuotaBucket = "composer" | "os4" | "research" | "audit" | "jobs";
@@ -74,7 +75,8 @@ function adminClient() {
 
 function infraFailure(reason: string, detail?: unknown) {
   console.error(`[rate-limit] ${reason}`, detail ?? "");
-  if (String(process.env.RATE_LIMIT_FAIL_CLOSED || "").toLowerCase() === "true") {
+  const flag = (name: string) => String(process.env[name] || "").trim().toLowerCase() === "true";
+  if (flag("RATE_LIMIT_FAIL_CLOSED") || (process.env.VERCEL_ENV === "production" && !flag("RATE_LIMIT_FAIL_OPEN"))) {
     throw Object.assign(new Error("Servicio de cuotas no disponible. Inténtalo más tarde."), { statusCode: 503 });
   }
 }

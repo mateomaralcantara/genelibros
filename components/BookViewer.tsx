@@ -644,7 +644,7 @@ const BookViewer: React.FC<BookViewerProps> = ({ project, onEditSection }) => {
   const wordCount = useMemo(() => countWords(displayText), [displayText]);
   const toc = useMemo(() => extractToc(displayText), [displayText]);
 
-  const [tocOpen, setTocOpen] = useState(true);
+  const [tocOpen, setTocOpen] = useState(() => window.matchMedia('(min-width: 768px)').matches);
   const [query, setQuery] = useState('');
   const deferredQuery = useDeferredValue(query);
 
@@ -727,12 +727,12 @@ const BookViewer: React.FC<BookViewerProps> = ({ project, onEditSection }) => {
   }, [project, fullText]);
 
   const handleDownload = useCallback(
-    (format: 'pdf' | 'docx') => {
-      // Las librerías de exportación (docx, jspdf, html2canvas: ~1,5 MB) se
+    (format: 'pdf' | 'docx' | 'epub') => {
+      // Las librerías de exportación (docx, jspdf, epub) se
       // descargan solo al exportar, no al abrir la app.
       import('../utils/download')
-        .then(({ generatePdf, generateDocx }) =>
-          format === 'pdf' ? generatePdf(projectForDownload) : generateDocx(projectForDownload)
+        .then(({ generatePdf, generateDocx, generateEpub }) =>
+          ({ pdf: generatePdf, docx: generateDocx, epub: generateEpub })[format](projectForDownload)
         )
         .catch((e) => {
           console.error('[export] No se pudo exportar el libro', e);
@@ -744,6 +744,8 @@ const BookViewer: React.FC<BookViewerProps> = ({ project, onEditSection }) => {
 
   const headingCountsRef = useRef<Map<string, number>>(new Map());
 
+  // Texto secundario sobre la página (clara en Papel y Sepia).
+  const mutedText = readerTheme === 'night' ? 'text-slate-400' : 'text-slate-600';
   const markClass = rt?.mark ?? readerThemeStyles.paper.mark;
 
   const mdComponents = useMemo<Components>(() => {
@@ -825,7 +827,7 @@ const BookViewer: React.FC<BookViewerProps> = ({ project, onEditSection }) => {
         className={cx(
           'h-full min-h-0 border-r transition-all overflow-hidden',
           rt?.sidebar,
-          tocOpen ? 'w-[320px]' : 'w-0'
+          tocOpen ? 'w-[320px] max-md:absolute max-md:inset-y-0 max-md:left-0 max-md:z-20 max-md:max-w-[85vw] max-md:bg-slate-900' : 'w-0 invisible'
         )}
       >
         <div className="h-full min-h-0 flex flex-col">
@@ -842,7 +844,7 @@ const BookViewer: React.FC<BookViewerProps> = ({ project, onEditSection }) => {
             </div>
 
             <div className="mt-3">
-              <input
+              <input aria-label="Buscar en esta vista..."
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 placeholder="Buscar en esta vista..."
@@ -874,6 +876,7 @@ const BookViewer: React.FC<BookViewerProps> = ({ project, onEditSection }) => {
             <div className="mt-3">
               <div className="text-[10px] font-black tracking-widest uppercase text-slate-400">Vista</div>
               <select
+                aria-label="Vista"
                 value={sectionKey}
                 onChange={(e) => setSectionKey(e.target.value)}
                 className="mt-1 w-full text-xs px-3 py-2 rounded-xl bg-slate-700 hover:bg-slate-600 text-slate-100 border border-slate-600"
@@ -929,7 +932,7 @@ const BookViewer: React.FC<BookViewerProps> = ({ project, onEditSection }) => {
           <div className={cx('h-1', rt?.progressFill)} style={{ inlineSize: `${Math.round(progress * 100)}%` }} />
         </div>
 
-        <header className={cx('border-b p-4 flex justify-between items-center shadow-lg z-10', rt?.header)}>
+        <header className={cx('border-b p-4 flex flex-wrap gap-3 justify-between items-center shadow-lg z-10', rt?.header)}>
           <div className="flex items-center gap-3 min-w-0">
             {!tocOpen && (
               <button
@@ -945,13 +948,13 @@ const BookViewer: React.FC<BookViewerProps> = ({ project, onEditSection }) => {
               <h2 className="text-lg font-bold leading-tight truncate max-w-md text-slate-100">{title}</h2>
               <div className="flex items-center gap-3 flex-wrap">
                 <span className="text-[10px] text-indigo-400 font-black tracking-widest uppercase">{sectionLabel}</span>
-                <span className="text-[10px] text-slate-500 font-mono">{wordCount.toLocaleString()} palabras</span>
-                <span className="text-[10px] text-slate-500 font-mono">{Math.round(progress * 100)}% leído</span>
+                <span className="text-[10px] text-slate-400 font-mono">{wordCount.toLocaleString()} palabras</span>
+                <span className="text-[10px] text-slate-400 font-mono">{Math.round(progress * 100)}% leído</span>
               </div>
             </div>
           </div>
 
-          <div className="flex gap-2 items-center">
+          <div className="flex flex-wrap gap-2 items-center">
             <div className="hidden lg:flex items-center gap-1 rounded-xl border border-slate-700/40 bg-slate-950/30 p-1">
               {([
                 { k: 'paper' as const, label: 'Papel' },
@@ -995,6 +998,7 @@ const BookViewer: React.FC<BookViewerProps> = ({ project, onEditSection }) => {
             </div>
 
             <select
+              aria-label="Saltar a un título"
               onChange={(e) => {
                 const id = e.target.value;
                 if (id) scrollToId(id);
@@ -1061,6 +1065,14 @@ const BookViewer: React.FC<BookViewerProps> = ({ project, onEditSection }) => {
             >
               <FileDownIcon className="w-4 h-4" /> Word
             </button>
+            <button
+              type="button"
+              onClick={() => handleDownload('epub')}
+              className="bg-slate-700 hover:bg-slate-600 px-4 py-2 text-xs font-bold rounded-xl flex items-center gap-2 transition-all active:scale-95 text-slate-100"
+              title="Libro electrónico para Kindle, Apple Books o Kobo (sin la propuesta editorial)"
+            >
+              <FileDownIcon className="w-4 h-4" /> EPUB
+            </button>
           </div>
         </header>
 
@@ -1070,7 +1082,7 @@ const BookViewer: React.FC<BookViewerProps> = ({ project, onEditSection }) => {
         >
           <article
             className={cx(
-              'w-full max-w-[980px] shadow-[0_0_110px_rgba(0,0,0,0.45)] p-8 md:p-16 rounded-2xl min-h-[80vh] border',
+              'w-full max-w-[980px] shadow-[0_0_110px_rgba(0,0,0,0.45)] p-5 sm:p-8 md:p-16 rounded-2xl min-h-[80vh] border',
               rt?.article
             )}
           >
@@ -1078,8 +1090,8 @@ const BookViewer: React.FC<BookViewerProps> = ({ project, onEditSection }) => {
               <div className="space-y-3">
                 {(editable as Record<string, unknown>)?.kind === 'chapter' && (
                   <div>
-                    <div className="text-[10px] font-black tracking-widest uppercase text-slate-400">Título</div>
-                    <input
+                    <div className={cx("text-[10px] font-black tracking-widest uppercase", mutedText)}>Título</div>
+                    <input aria-label="Título del capítulo"
                       value={draftTitle}
                       onChange={(e) => setDraftTitle(e.target.value)}
                       className={cx(
@@ -1096,8 +1108,8 @@ const BookViewer: React.FC<BookViewerProps> = ({ project, onEditSection }) => {
                 )}
 
                 <div>
-                  <div className="text-[10px] font-black tracking-widest uppercase text-slate-400">Contenido (Markdown)</div>
-                  <textarea
+                  <div className={cx("text-[10px] font-black tracking-widest uppercase", mutedText)}>Contenido (Markdown)</div>
+                  <textarea aria-label="Contenido en Markdown"
                     value={draftText}
                     onChange={(e) => setDraftText(e.target.value)}
                     className={cx(
@@ -1110,7 +1122,7 @@ const BookViewer: React.FC<BookViewerProps> = ({ project, onEditSection }) => {
                     )}
                     placeholder="Escribe aquí..."
                   />
-                  <div className="mt-2 text-[11px] text-slate-400">
+                  <div className={cx("mt-2 text-[11px]", mutedText)}>
                     Tip: guarda y el Documento Maestro se reconstruye sin borrar el resto del libro.
                   </div>
                 </div>
@@ -1133,7 +1145,7 @@ const BookViewer: React.FC<BookViewerProps> = ({ project, onEditSection }) => {
                     : 'border-slate-200'
               )}
             >
-              <p className="text-slate-400 font-mono text-xs uppercase tracking-[0.35em]">Fin de la vista</p>
+              <p className={cx("font-mono text-xs uppercase tracking-[0.35em]", mutedText)}>Fin de la vista</p>
             </div>
           </article>
         </div>
